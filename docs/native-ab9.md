@@ -43,17 +43,10 @@ firmware are excluded. Multiple connected AB9s are refused rather than choosing 
 Close Cockpit, Pit House and AZOM's AB9 connection to release the COM port. Each transaction
 releases the port afterward.
 
-Under **Wine**, discovery uses Linux `/sys/class/tty/ttyACM*/device/uevent` instead of expecting
-Windows `usbser` registry entries. It requires VID `346E`, PID `1000`, `cdc_acm`, CDC class
-`2/2/0` and interface `00`, then matches the verified device to a live COM alias in the Wine
-prefix using file identity metadata. Metadata handles request no data access and never set
-baud, DTR/RTS or send a probe to another device. Port names come directly from the prefix's
-current `dosdevices` entries; Wine discovery does not depend on `SerialPort.GetPortNames()`
-or the Windows serial inventory. Only the selected AB9 port is opened by the
-existing checked transaction. R9 and AB6 are excluded, multiple physical AB9s are refused, and
-aliases are freshly resolved after hotplug. The Linux root must be exposed to Wine (normally
-`Z:`); `WINEPREFIX` identifies its aliases, with the mapped `C:` directory as a fallback.
-Windows keeps the original exact `usbser` registry path. No fake registry entries are needed.
+Under **Wine**, discovery reads `/sys/class/tty/ttyACM*` for the exact AB9 (`346E:1000`,
+`cdc_acm`, interface `00`) and matches it to the prefix's `dosdevices` COM alias by file
+metadata, without opening any port; R9, AB6 and a second AB9 are refused. The Linux root must
+be visible to Wine (normally `Z:`). Windows keeps the `usbser` registry path.
 Generic FFB stick remains usable with other DirectInput bases.
 
 Native settings are read once when Feel opens, with no periodic reads while driving or while

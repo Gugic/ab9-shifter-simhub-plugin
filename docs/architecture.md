@@ -21,38 +21,13 @@ One SimHub plugin assembly, `AB9ActiveShifter.dll`, plus a test project. The spl
 ### Linux UDP output
 
 `LinuxUdpGearOutput` implements `IGearOutput`, `IHandbrakeOutput` and the optional
-`IServicedGearOutput`. `GearOutputConnection.Poll` services it on the existing engine thread,
-including while a missing/paused base keeps buttons clear. It never creates a force device or
-calls vJoy/Control Mapper. Full state goes out immediately on button changes/releases and every
-20 ms as an engine-serviced heartbeat; analog movement is coalesced to that rate. All sockets
-are nonblocking, receive work is bounded, and hard socket failures use the connection's backoff.
-
-The backend reports connected after a valid recent ACK, not just socket creation. The engine
-republishes its usable held state when an asynchronous handshake finishes. Timeouts start
-neutral recovery and handbrake re-arming; sequential pulses are not queued across a disconnect.
-No independent timer may keep transmitting the last nonzero state if the engine stops ticking.
-
-The native `linux-bridge/ab9_bridge.py` owns one stable input-only UHID joystick. It validates
-version, length, range, session, source and sequence; a 500 ms receive lease clears all input.
-Only neutral can acquire/reacquire a lease, so startup/restart cannot replay a delayed gear
-before handshake. Every accepted snapshot is the complete desired HID report. Unchanged held
-bits create no release/press edge; repeated reports also resync newly opened hidraw readers.
-The HID descriptor exposes fourteen buttons, fixed centred X/Y and
-handbrake Z. UHID input GET_REPORT requests receive current state; unsupported reports receive
-an error. Shutdown clears input then destroys/closes the device. No FFB reports are advertised.
-The bridge also refreshes the current HID report every 20 ms while idle, allowing a new Wine
-reader to observe neutral without a sender. These reports never extend the UDP receive lease.
-
-With `--forza-alias`, the native receiver additionally owns an input-only mirror with a
-different stable local identity. Both receive the same state and expire under the same lease;
-there is no second UDP sender/session or independent heartbeat. `UhidOutputs` services both
-descriptors and closes every output on failure, including partial construction. A snapshot
-is ACKed only after all outputs accepted it. The default creates just the original joystick.
-The mirror's higher VID is for Wine controller ordering; it never advertises or renders FFB.
-
-Endpoint settings are rig-owned machine facts. Setup validates configuration without requiring
-an enabled engine; runtime connection needs ACKs. Firmware H-pattern does not run this backend.
-See [protocol, loss limits and Proton procedures](linux-virtual-controller.md).
+`IServicedGearOutput`, which `GearOutputConnection.Poll` services on the engine thread. It
+sends full state on every change and every 20 ms, never from a timer of its own, so a stalled
+engine cannot keep a gear alive. Sockets are nonblocking, receive work is bounded, and
+failures use the connection's existing backoff. It reports connected only after a recent ACK.
+`linux-bridge/ab9_bridge.py` turns each accepted snapshot into a HID report on an input-only
+UHID joystick and clears it when its 500 ms lease expires. The protocol and its loss limits are
+in [the Linux guide](linux-virtual-controller.md#protocol-v1-and-failure-behaviour).
 
 ### Existing device and effect lifecycle
 
@@ -126,19 +101,10 @@ Query-only setup enumeration is separate and cannot acquire or render forces. Th
 call `FfbDevice.StopForces()` to kill output when the loop has stopped ticking; it swallows
 everything because the device may already be gone.
 
-`FfbDevice.FindForceFeedbackDevice` filters matching VID/PID interfaces by the DirectInput
-ForceFeedback capability before acquisition. Wine can enumerate an empty interface ahead of
-a usable FFB interface for the same AB9; the first identity match must not hide the latter.
-The selector only queries metadata, so a standalone diagnostic can exercise it without calling
-`Open`, acquiring a device, resetting effects or creating forces. Attachment checks remain
-separate: a present device need not expose FFB. Calibration's open-failure dialog includes the
-engine's actual status alongside the generic connection/application suggestion.
-
-Wine CDC discovery reads current COM alias names from the prefix's `dosdevices` directory and
-requires their metadata to match the freshly verified sysfs AB9 interface. It never depends
-on Windows' reported serial inventory; `SerialPort.GetPortNames()` is retained only in the
-native Windows registry path. Alias names alone cannot authorize a port, and other MOZA models
-remain excluded before any configuration transaction.
+`FfbDevice.FindForceFeedbackDevice` picks the first VID/PID match that advertises force
+feedback, because Wine can list an empty AB9 interface first. It only queries metadata.
+Under Wine, CDC discovery matches the sysfs AB9 to a `dosdevices` COM alias by file metadata;
+the Windows registry path is unchanged.
 
 The thread maintains selected output ownership before attempting the base. The base runs
 `SearchDevice → OpenDevice → Run`. `DeviceReconnectPolicy` gates every open with a 1/2/5 s
@@ -188,14 +154,9 @@ percentages while virtual output stays off. Navigating away cancels an unfinishe
 
 ## Effect handling
 
-Wine uses `ForceAxisLayout` to give both constant effects and both calibration/base springs
-explicit X/Y offsets and Cartesian unit vectors. Spring X occupies condition slot 0, spring Y
-slot 1; the other slot is entirely zero. This encodes the same frame in the physical X/Y plane
-used by evdev. Native Windows retains its single-axis effects and one condition each. Optional
-global conditions use both axes on Wine or remain unavailable; they never fall back to a
-single Y slot that evdev would interpret as X. No frame values, polarity signs, gain limits,
-write ordering or at-most-one-constant-write scheduling change. Layouts are built at effect
-creation; the tick's condition writes allocate nothing.
+Under Wine, `ForceAxisLayout` gives every effect explicit X/Y axes and separate condition
+slots, built once at effect creation; native Windows keeps one axis per effect. Frames, signs,
+gain limits and write scheduling are unchanged ([why](force-model.md#directinput-axis-transport-under-wine)).
 
 Handbrake is a separate `GatePattern`, appended without renumbering saved patterns. Its
 `HandbrakeModel` normalizes calibrated Y endpoints, maps travel to braking independently of

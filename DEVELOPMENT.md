@@ -46,14 +46,9 @@ Formatting is checked in CI, so run it before pushing:
 dotnet format whitespace --verify-no-changes
 ```
 
-## Linux build and validation
+## Linux build and test
 
-For native Linux output, see [the Linux bridge guide](docs/linux-virtual-controller.md). The
-bridge is a Python 3.9+ standard-library program; run it with `python3 linux-bridge/ab9_bridge.py`.
-The optional `--forza-alias` adds an input-only mirror sorted after MOZA in Wine, preserving
-the original identity. Tests cover common lease expiry, cleanup on partial creation/failure,
-and the unchanged default descriptor alongside the mirror descriptor.
-Do not install its example udev rules automatically. Hardware-free checks on Linux are:
+On Linux, with .NET SDK 8 and Python 3.9+, these need no Windows, SimHub or hardware:
 
 ```bash
 dotnet build AB9ActiveShifter.sln -c Release -p:EnableWindowsTargeting=true -p:UseSimHubStubs=true
@@ -62,14 +57,11 @@ dotnet build tools/LinuxUdpSmoke -c Release
 AB9_DOTNET=dotnet python3 -m unittest discover -s linux-bridge/tests -v
 ```
 
-`tests/AB9ActiveShifter.Portable.Tests` compiles the actual pure production sources with all
-existing test files on .NET 8; it avoids loading Windows UI/drivers. The original net48 suite
-continues to run on Windows. `tools/LinuxUdpSmoke` exercises the actual C# UDP sender, and
-`linux-bridge/tests` checks receiver policy, UHID event layout and real processes in dry-run
-mode. These checks never open physical hardware and do not replace the SimHub binding check,
-kernel-device inspection or per-game tests.
+The portable project compiles the pure production sources with every existing test file on
+.NET 8; the net48 suite still runs on Windows. The bridge tests drive the real C# sender against
+the Python receiver. Running it on a rig is in [the Linux guide](docs/linux-virtual-controller.md).
 
-## Deploy to SimHub (Windows)
+## Deploy to SimHub
 
 SimHub locks the DLL, so it has to be stopped first. The script does the whole cycle — build, stop,
 copy (elevating if needed), restart:

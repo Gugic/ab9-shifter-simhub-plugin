@@ -35,9 +35,8 @@ with low gain, and read the [full safety notice](docs/safety.md) before enabling
 
 ## Quickstart
 
-You need **SimHub**, **.NET Framework 4.8**, a DirectInput FFB stick, and **vJoy**,
-**SimHub Control Mapper**, or the [Linux Virtual Controller (UDP)](docs/linux-virtual-controller.md)
-bridge for gear output. The Linux bridge runs outside Wine and needs no vJoy driver.
+You need **SimHub**, **.NET Framework 4.8**, a DirectInput FFB stick, and either **vJoy** or
+**SimHub Control Mapper** for gear output. On Linux, see the [Linux guide](docs/linux-virtual-controller.md).
 
 1. **Install.** Download the zip from the [latest release](https://github.com/Gugic/ab9-shifter-simhub-plugin/releases/latest).
    Close SimHub, copy `AB9ActiveShifter.dll` into `C:\Program Files (x86)\SimHub\`, then restart.
@@ -46,24 +45,15 @@ bridge for gear output. The Linux bridge runs outside Wine and needs no vJoy dri
    Cockpit, Pit House and AZOM's AB9 connection. For **Generic FFB stick**, follow its manual
    checklist and set the device identity. [Mode and preparation details](docs/setup.md#2-choose-the-mode-and-prepare-the-base).
 3. **Choose output.** Select a direct vJoy device with **14 buttons**, or configure Control Mapper
-   and assign its gear roles, or select **Linux Virtual Controller (UDP)** and run the native bridge.
-   Handbrake supports vJoy with **Z axis** enabled or the Linux joystick Z axis; capture its
+   and assign its gear roles. Handbrake needs direct vJoy with **Z axis** enabled; capture its
    start/end in Options. [Output instructions](docs/setup.md#3-choose-how-gears-reach-the-game).
 4. **Measure polarity.** Take your hands off the lever, click **Measure polarity**, and wait for
    all four probes to succeed. Then click **Finish setup**. Leave the 10% cap in place if measurement
    is inconclusive. [Calibration walkthrough](docs/setup.md#4-measure-polarity-and-finish-setup).
-   Under Wine, a probe moving the wrong axis needs the
-   [force-axis compatibility fix](docs/troubleshooting.md#wine-measure-polarity-fails-to-open-the-base).
 5. **Try a profile.** Fresh installs select **7+R lockout (short throw, stiff, sport)**. On Main,
    pick a preset, check **Feel → Overall gain** and start low. Turn on
    **Shifter enabled**, bind the selected output in your game and check every gear.
    [Bindings and checks](docs/setup.md#6-bind-and-check-the-game-output).
-
-The Linux output is a source addition; build this checkout to use it.
-[Linux setup, permissions, demo and Proton diagnostics](docs/linux-virtual-controller.md).
-For Forza device-order/FFB problems, the bridge has an optional
-[Forza input mirror](docs/linux-virtual-controller.md#forza-controller-order) that preserves
-the ordinary controller's identity and bindings.
 
 These docs follow current `main`; Control Mapper output, float shifting and the updated mode
 labels are newer than v0.14.0, which uses direct vJoy output.

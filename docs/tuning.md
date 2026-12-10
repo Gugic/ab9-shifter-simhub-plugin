@@ -88,15 +88,14 @@ retried; a release with no verified DLL can still be opened for manual installat
 ## Setup and gear output
 
 **Setup → Base and output → Output** selects **vJoy (direct)**, **SimHub Control Mapper
-(native)**, or **Linux Virtual Controller (UDP)**. After setup the same controls live under **Options → Base and output**. This choice
-is independent of the **OPERATING MODE** selector: both virtual modes support all three outputs.
+(native)** or **Linux Virtual Controller (UDP)**. After setup the same controls live under
+**Options → Base and output**. This choice is independent of the **OPERATING MODE** selector:
+both virtual modes support all three outputs.
 Firmware **Moza AB9 native H-Pattern** uses the base's own buttons and hides plugin output controls.
 
-**Linux Virtual Controller (UDP)** shows **Address** (localhost `127.0.0.1`, read-only) and
-**UDP port** (default `29709`, `1–65535`, applied when the field loses focus). Run the native bridge
-with the same port. Setup verifies endpoint configuration; runtime connection requires a recent
-bridge reply. It exposes the same 14 button meanings as vJoy and an analog Z axis without a vJoy
-driver or Control Mapper. [Linux instructions and limits](linux-virtual-controller.md).
+**Linux Virtual Controller (UDP)** shows **Address** (`127.0.0.1`, read-only) and **UDP port**
+(default `29709`, applied when the field loses focus), which must match the bridge's `--port`.
+See [the Linux guide](linux-virtual-controller.md).
 
 Direct vJoy uses the **Device** picker and **Refresh** to choose its virtual controller;
 14 buttons cover all patterns. Keep its device separate from any vJoy device used by Control

@@ -23,21 +23,13 @@ All of this lives in `Core/ForceComposer.cs`, which is pure and fully unit-teste
 
 ## DirectInput axis transport under Wine
 
-The force composers and polarity calibrator continue to produce the same frames. Native
-Windows keeps its original separate single-axis effects. On Wine, `EffectSet` encodes each
-constant and spring in an explicit X/Y plane: both axis offsets, direction `(1,0)` for X or
-`(0,1)` for Y, and two condition slots with only the intended slot populated. The unused
-spring slot stays zero in every field, including saturation. Optional base conditions already
-use both axes; Wine does not fall back to a single-axis Y condition if that fails.
-
-This is a transport correction, not a new force shape, strength, polarity or calibration rule.
-Wine 11.17 converts a one-axis Cartesian direction to the same polar direction regardless of
-its requested axis, while evdev indexes conditions in physical X/Y order. The old Y probes
-therefore moved X and scored zero on Y at both 10% and 20%. Raising probe strength cannot
-repair that mapping. The regression model reproduces the old failure and checks all four
-probes with explicit routing. The user's later supervised Wine run passed all four probes;
-its measured signs are recorded in [hardware.md](hardware.md#linux-calibration-confirmation-and-com-inventory-recovery-2026-11-09).
-Every rig still requires four conclusive results before setup completes or the cap lifts.
+A transport correction, not a new force shape. Wine turns a one-axis Cartesian direction into
+the same polar direction whichever axis it names, and evdev indexes condition slots in physical
+X/Y order, so the Y probes moved X and scored zero at 10% and 20%. **Raising probe strength
+cannot fix that.** Under Wine, `EffectSet` therefore gives each constant and spring both axes,
+direction `(1,0)` or `(0,1)`, and only its own condition slot populated; native Windows keeps
+one axis per effect. With it all four probes were conclusive
+([measured](hardware.md#linux-under-wine-2026-11)), and every rig still needs four of its own.
 
 ## Optional base effects
 

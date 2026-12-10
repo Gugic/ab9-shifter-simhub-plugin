@@ -82,14 +82,10 @@ is normal — something else grabbed the device briefly.
 
 ## Where things live
 
-Linux output additions: `linux-bridge/ab9_bridge.py` is the native UHID receiver and demo;
-`linux-bridge/tests/test_bridge.py` covers receiver/UHID policy and real UDP processes.
-`tests/AB9ActiveShifter.Tests/LinuxUdpOutputTests.cs` tests the fakeable production sender;
-`tests/AB9ActiveShifter.Portable.Tests` links all pure production sources and the original tests
-for .NET 8/Linux. `tools/LinuxUdpSmoke` exercises the production socket implementation against
-the Python receiver. Setup/protocol/game test instructions are in `docs/linux-virtual-controller.md`.
-On Linux, run `dotnet test tests/AB9ActiveShifter.Portable.Tests -c Release`, build the smoke
-tool, then `AB9_DOTNET=dotnet python3 -m unittest discover -s linux-bridge/tests -v`.
+Linux: `linux-bridge/ab9_bridge.py` is the native UHID receiver, tested by `linux-bridge/tests`.
+`tests/AB9ActiveShifter.Portable.Tests` runs the pure sources and every existing test on .NET 8,
+and `tools/LinuxUdpSmoke` drives the real sender against the receiver. Commands are in
+DEVELOPMENT.md; setup and protocol in `docs/linux-virtual-controller.md`.
 
 ```
 src/AB9ActiveShifter/
@@ -580,17 +576,13 @@ runners cannot load, so anything worth testing must not touch it.
 
 **Safety ordering**
 
-- **Linux UDP liveness belongs to the engine.** `GearOutputConnection` services its optional
-  nonblocking backend every tick; no background heartbeat may preserve a stalled loop's state.
-  Full snapshots and ACKs use a random session and ordered sequence. Startup/recovery is neutral,
-  recent ACKs gate input, and the native bridge clears all buttons/Z on a 500 ms lease expiry.
-  Reconnect republishes only a usable held gear, never an old sequential pulse; handbrake
-  release-to-arm still applies. Keep network retries behind the existing output backoff and
-  receive work bounded. This path must never touch AB9 force/calibration math or firmware.
-  The receiver may refresh its current HID report while idle to resync new Wine readers,
-  but that refresh must never renew the UDP receive lease or prevent its timeout clear.
-  The optional Forza mirror shares that same lease, state and neutral clear. An output failure
-  must close all mirrors before any further ACK; the original identity remains unchanged.
+- **Linux UDP liveness belongs to the engine.** `GearOutputConnection` services the backend
+  every tick; no background heartbeat may keep a stalled loop's gear alive. Startup and
+  recovery are neutral, recent ACKs gate input, and the bridge clears all buttons and Z when
+  its 500 ms lease expires. Its idle HID refresh and the optional Forza mirror never renew that
+  lease, and a failed output closes every mirror before the next ACK. Reconnect republishes
+  only a usable held gear, never an old sequential pulse. This path never touches force math,
+  calibration or firmware.
 
 - **Native AB9 setup stays off the force loop.** A separate CDC worker requires the exact AB9
   USB identity and firmware 1.1.5.2 or newer, re-checks before writing, and reads each write
