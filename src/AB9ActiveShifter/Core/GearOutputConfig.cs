@@ -6,7 +6,8 @@ namespace AB9ActiveShifter.Core
     public enum GearOutputMode
     {
         VJoy = 0,
-        ControlMapper = 1
+        ControlMapper = 1,
+        LinuxUdp = 2
     }
 
     /// <summary>
@@ -80,9 +81,17 @@ namespace AB9ActiveShifter.Core
             if ((before.Pattern == GatePattern.Handbrake) != (after.Pattern == GatePattern.Handbrake)) return true;
             if (after.OutputMode == GearOutputMode.VJoy)
                 return before.VJoyDeviceId != after.VJoyDeviceId;
+            if (after.OutputMode == GearOutputMode.LinuxUdp)
+                return before.LinuxUdpAddress != after.LinuxUdpAddress || before.LinuxUdpPort != after.LinuxUdpPort;
             return before.Pattern != after.Pattern
                    || !RolesEqual(RolesForPattern(before.ControlMapperRoles, before.Pattern),
                        RolesForPattern(after.ControlMapperRoles, after.Pattern));
+        }
+
+        public static string OutputName(EngineConfig config)
+        {
+            return config.OutputMode == GearOutputMode.LinuxUdp ? "Linux UDP"
+                : config.OutputMode == GearOutputMode.ControlMapper ? "Control Mapper" : "vJoy " + config.VJoyDeviceId;
         }
 
         public static string ControlMapperProblem(bool isAvailable, string[] roles, ICollection<string> available)

@@ -14,7 +14,8 @@ error in this code drives a 12 Nm base the wrong way.
 - **vJoy**, or SimHub's built-in **Control Mapper** with configured output roles, to see gears
   come out. Direct vJoy uses 14 buttons to cover all patterns (1-8 gears, 9-10 sequential
   up/down, 11-14 the PRND positions)
-  Handbrake needs direct vJoy output with its Z axis enabled; Control Mapper carries buttons.
+  Linux output can instead use the native UDP/UHID bridge without vJoy or Control Mapper.
+  Handbrake supports vJoy Z or Linux joystick Z; Control Mapper carries buttons.
 - An **AB9**, to feel anything. The tests need none of the above
 
 ## Build and test
@@ -30,7 +31,7 @@ dotnet test tests/AB9ActiveShifter.Tests
 The suite covers `Core/` plus the settings POCO's derived-dial arithmetic, and touches no I/O.
 It also tests the pure GitHub release parser and version/asset policy in `Updates/ReleaseInfo.cs`.
 Float-shifting tests use synthetic telemetry and schema-shaped POCOs for the optional SCS adapter;
-they never load a game reader or hardware. The suite currently has 833 tests, including checks
+they never load a game reader or hardware. The suite currently has 914 tests, including checks
 that reported, configured and learned targets produce identical float-shift behavior.
 Keep it that way — it is the only automated check on the force arithmetic. `Core/` is deliberately
 I/O-free for a second reason as well: the vJoy wrapper is a 32-bit native DLL that test runners
@@ -45,7 +46,30 @@ Formatting is checked in CI, so run it before pushing:
 dotnet format whitespace --verify-no-changes
 ```
 
-## Deploy to SimHub
+## Linux build and validation
+
+For native Linux output, see [the Linux bridge guide](docs/linux-virtual-controller.md). The
+bridge is a Python 3.9+ standard-library program; run it with `python3 linux-bridge/ab9_bridge.py`.
+The optional `--forza-alias` adds an input-only mirror sorted after MOZA in Wine, preserving
+the original identity. Tests cover common lease expiry, cleanup on partial creation/failure,
+and the unchanged default descriptor alongside the mirror descriptor.
+Do not install its example udev rules automatically. Hardware-free checks on Linux are:
+
+```bash
+dotnet build AB9ActiveShifter.sln -c Release -p:EnableWindowsTargeting=true -p:UseSimHubStubs=true
+dotnet test tests/AB9ActiveShifter.Portable.Tests -c Release
+dotnet build tools/LinuxUdpSmoke -c Release
+AB9_DOTNET=dotnet python3 -m unittest discover -s linux-bridge/tests -v
+```
+
+`tests/AB9ActiveShifter.Portable.Tests` compiles the actual pure production sources with all
+existing test files on .NET 8; it avoids loading Windows UI/drivers. The original net48 suite
+continues to run on Windows. `tools/LinuxUdpSmoke` exercises the actual C# UDP sender, and
+`linux-bridge/tests` checks receiver policy, UHID event layout and real processes in dry-run
+mode. These checks never open physical hardware and do not replace the SimHub binding check,
+kernel-device inspection or per-game tests.
+
+## Deploy to SimHub (Windows)
 
 SimHub locks the DLL, so it has to be stopped first. The script does the whole cycle — build, stop,
 copy (elevating if needed), restart:
@@ -195,8 +219,11 @@ src/AB9ActiveShifter/
     NativeEffectMixer.cs   Native tone envelopes -> independent, budgeted 1 kHz carriers
     ShifterEngine.cs       The 1 kHz thread, phases, watchdog, reconnect, config swap
     BaseCheckGate.cs       An AB9 opens only within 3 s of a read that found flight mode
+    LinuxUdpProtocol.cs    Versioned full-state UDP codec, no I/O
     GearOutputConfig.cs    Output choice, per-pattern role mappings and change detection (pure)
     GearOutputConnection.cs Independent output ownership, health checks and bounded reconnect (fake API)
+    Ab9PortDiscovery.cs   Pure Linux CDC identity and exact COM selection policy
+    ForceAxisLayout.cs    Pure Windows/Wine effect-axis layout; no force arithmetic or I/O
     DeviceFault.cs         A DirectInput HRESULT as gone / taken by another app / unknown
     DeviceReconnectPolicy.cs Base-open backoff and the rig's automatic-retake opt-out
     VelocityEstimator.cs   Position -> speed across a 4 ms window
@@ -205,7 +232,11 @@ src/AB9ActiveShifter/
                            be left running through a session and still hold the failure
   Device/                  DirectInput and Win32
     Ab9NativeDevice.cs     Separate CDC worker, exact AB9 discovery and checked transactions
+    WineAb9PortDiscovery.cs Wine sysfs identity and metadata-only COM alias matching
     FfbDeviceProbe.cs      Query-only attachment status, including with the master switch off
+    FfbDevice.cs           FFB-capable interface selection; acquisition/effects stay on the engine thread
+    EffectSet.cs           Effect transport; paired Wine X/Y directions and condition slots
+  Output/LinuxUdpGearOutput.cs Nonblocking loopback transport, ACKs and engine-serviced heartbeat
   Output/VJoyGearOutput.cs vJoy behind IGearOutput (the wrapper is x86-only)
   Output/VJoyDeviceProbe.cs Enumerates vJoy devices for the device/output picker (query-only)
   Output/ControlMapperGearOutput.cs Held native roles behind IGearOutput, including optional H neutral

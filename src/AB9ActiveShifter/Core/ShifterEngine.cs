@@ -1284,7 +1284,7 @@ namespace AB9ActiveShifter.Core
         private string BuildReadyStatus(EngineConfig cfg)
         {
             string deviceName = _device != null ? _device.ProductName : "device";
-            string outputName = cfg.OutputMode == GearOutputMode.ControlMapper ? "Control Mapper" : "vJoy " + cfg.VJoyDeviceId;
+            string outputName = GearOutputConfig.OutputName(cfg);
             string output = _output != null && _output.IsConnected
                 ? outputName
                 : "no " + outputName + " output (" + (_output != null ? _output.LastError : "not connected") + ")";
@@ -1295,9 +1295,10 @@ namespace AB9ActiveShifter.Core
 
             string handbrake = cfg.Pattern != GatePattern.Handbrake ? ""
                 : !_handbrake.IsValid ? " Set handbrake start and end at least 8000 counts apart."
-                : cfg.OutputMode != GearOutputMode.VJoy ? " Analog handbrake requires direct vJoy output with Z enabled."
+                : cfg.OutputMode == GearOutputMode.ControlMapper ? " Analog handbrake requires vJoy Z or Linux UDP output."
                 : _handbrakeOutput == null || !_handbrakeOutput.HandbrakeAvailable ? " " + (_output != null ? _output.LastError : "Handbrake output unavailable.")
-                : " Handbrake uses vJoy Z; release to the configured start to arm output.";
+                : " Handbrake uses " + (cfg.OutputMode == GearOutputMode.LinuxUdp ? "Linux joystick Z" : "vJoy Z")
+                    + "; release to the configured start to arm output.";
             return "Running on " + deviceName + ", " + output + ", " + gain + "." + handbrake;
         }
 

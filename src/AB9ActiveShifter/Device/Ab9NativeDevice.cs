@@ -11,7 +11,8 @@ namespace AB9ActiveShifter.Device
 {
     /// <summary>
     /// Short-lived CDC sessions on a worker, wholly separate from the force loop. Discovery is
-    /// exact VID/PID + usbser + a live COM name: never probe another stick, AB6 or wheelbase.
+    /// exact VID/PID + CDC interface + a live COM name: Windows usbser registry or Wine sysfs.
+    /// Never probe another stick, AB6 or wheelbase.
     /// A session re-checks firmware before writing, reads every write back, then releases the
     /// port. It never impersonates Pit House, creates effects, or updates firmware.
     /// </summary>
@@ -173,6 +174,7 @@ namespace AB9ActiveShifter.Device
 
         private static string FindPort()
         {
+            if (WineAb9PortDiscovery.IsWine) return WineAb9PortDiscovery.FindPort();
             var live = new HashSet<string>(SerialPort.GetPortNames(), StringComparer.OrdinalIgnoreCase);
             var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using (var usb = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB"))

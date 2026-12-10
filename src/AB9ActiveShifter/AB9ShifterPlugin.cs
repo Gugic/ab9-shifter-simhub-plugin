@@ -181,7 +181,9 @@ namespace AB9ActiveShifter
                             new Output.SimHubControlMapperRoles(pluginManager), GearOutputConfig.RolesForPattern(cfg.ControlMapperRoles, cfg.Pattern),
                             cfg.Pattern != GatePattern.Sequential && cfg.Pattern != GatePattern.Prnd && cfg.Pattern != GatePattern.Handbrake,
                             cfg.Pattern == GatePattern.Handbrake)
-                        : new Output.VJoyGearOutput(cfg.VJoyDeviceId, cfg.Pattern == GatePattern.Handbrake));
+                        : cfg.OutputMode == GearOutputMode.LinuxUdp
+                            ? (Output.IGearOutput)new Output.LinuxUdpGearOutput(cfg.LinuxUdpAddress, cfg.LinuxUdpPort)
+                            : new Output.VJoyGearOutput(cfg.VJoyDeviceId, cfg.Pattern == GatePattern.Handbrake));
                     Log.Info("FFB engine created.");
                 }
             }

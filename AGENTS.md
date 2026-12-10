@@ -48,7 +48,7 @@ dotnet build
 dotnet test tests/AB9ActiveShifter.Tests
 ```
 
-833 tests, all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
+914 tests (833 upstream, 26 Linux UDP, 35 discovery and 20 force-axis layout cases), all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
 the pure release parser in `Updates/ReleaseInfo.cs`, and role output through a fake API. Keep them that way — they are the only
 automated check on force arithmetic, and a sign error here drives a 12 Nm base the wrong way.
 
@@ -82,6 +82,15 @@ is normal — something else grabbed the device briefly.
 
 ## Where things live
 
+Linux output additions: `linux-bridge/ab9_bridge.py` is the native UHID receiver and demo;
+`linux-bridge/tests/test_bridge.py` covers receiver/UHID policy and real UDP processes.
+`tests/AB9ActiveShifter.Tests/LinuxUdpOutputTests.cs` tests the fakeable production sender;
+`tests/AB9ActiveShifter.Portable.Tests` links all pure production sources and the original tests
+for .NET 8/Linux. `tools/LinuxUdpSmoke` exercises the production socket implementation against
+the Python receiver. Setup/protocol/game test instructions are in `docs/linux-virtual-controller.md`.
+On Linux, run `dotnet test tests/AB9ActiveShifter.Portable.Tests -c Release`, build the smoke
+tool, then `AB9_DOTNET=dotnet python3 -m unittest discover -s linux-bridge/tests -v`.
+
 ```
 src/AB9ActiveShifter/
   AB9ShifterPlugin.cs      SimHub shell: IPlugin/IDataPlugin/IWPFSettingsV2/IReusable,
@@ -104,12 +113,14 @@ src/AB9ActiveShifter/
   Effects/                 Native ShakeIt host/editor, Lever output adapter and shifter sources
   PluginInfo.cs            The build's version string, for the UI and for exported files
   Core/                    Pure, no I/O, fully unit-tested
+    Ab9PortDiscovery.cs  Pure sysfs CDC identity and exact COM mapping policy
     Ab9NativeProtocol.cs   CDC codec, parameter ids and firmware eligibility
     Ab9NativeSettings.cs   Read/write snapshots and validated configuration plans
     NativeProfilePolicy.cs Operating-mode and virtual engine eligibility
     NativeSettingsDebounce.cs Latest onboard tune after 500 ms without edits, no I/O
     NativeWritePause.cs    Verified output pause; later off/panic requests cancel resume
     BaseEffectComposer.cs  Optional generic spring/friction/inertia, capped and polarity-aware
+    ForceAxisLayout.cs     Pure DirectInput transport layout: legacy Windows or explicit Wine X/Y
     OperatingMode.cs       Rig-wide effect provider; shared profiles keep the same percentages
     EngineConfig.cs        Immutable per-tick config snapshot + every default value
     TuningScale.cs         Pure reversible 0–100 display mapping; saved tuning stays in original units
@@ -149,12 +160,15 @@ src/AB9ActiveShifter/
     VJoyDeviceInfo.cs      One vJoy device as the picker shows it, and the sentence describing it
   Device/                  DirectInput and Win32
     Ab9NativeDevice.cs     Separate CDC worker, exact AB9 discovery, checked transactions
-    FfbDevice.cs           Open by VID/PID, exclusive+background, poll
+    WineAb9PortDiscovery.cs Wine sysfs identity and metadata-only COM alias matching
+    FfbDevice.cs           Select a matching FFB-capable interface, open exclusive+background, poll
     FfbDeviceProbe.cs      Query-only attachment status for setup, even with the master switch off
     PedalDevice.cs         The clutch pedal's own handle. NON-exclusive by design - the game
                            needs those pedals too - and read-only; it never creates an effect
-    EffectSet.cs           Gate and optional base effects; one force write per tick, fault handling
+    EffectSet.cs           Gate and optional base effects; explicit Wine axes, one force write per tick
     NativeMethods.cs       timeBeginPeriod + high-resolution waitable timer
+  Output/LinuxUdpGearOutput.cs Nonblocking loopback transport, ACKs and engine-serviced heartbeat
+  Core/LinuxUdpProtocol.cs Versioned full-state UDP codec, no I/O
   Output/VJoyGearOutput.cs vJoy behind IGearOutput (the wrapper is x86-only)
   Output/VJoyDeviceProbe.cs Enumerates vJoy devices for the picker. The one vJoy caller off the
                            engine thread, and query-only - read its comment before adding another
@@ -187,10 +201,12 @@ src/AB9ActiveShifter/
     HandbrakeCurveVisualizer.cs   Pull, return and braking curves sampled from HandbrakeModel
     InverseBooleanToVisibilityConverter.cs  Inverse visibility for pattern-specific controls
 tests/AB9ActiveShifter.Tests/
+  Ab9PortDiscoveryTests.cs Exact AB9 CDC matching, R9/AB6 exclusion, aliases and renumbering
   Ab9NativeTests.cs        Wire captures, escaping, firmware order, transaction ordering,
                            mode eligibility, imports and generic-stick independence
   OperatingModeTests.cs    Shared profiles, provider selection, calibration caps and migration
   BaseEffectComposerTests.cs Optional DI conditions, independent spring signs and safety caps
+  ForceAxisLayoutTests.cs  Wine Y-to-X regression, independent four-probe routing and Windows layout
   NativeSettingsDebounceTests.cs Quiet-period coalescing, busy reads, follow-ups and tick wrap
   NativeWritePauseTests.cs Enabled preservation, off/panic precedence and verified resume
   ForceComposerTests.cs    Force shape, stability properties, polarity, clamps
@@ -275,6 +291,14 @@ runners cannot load, so anything worth testing must not touch it.
 ## Invariants — breaking these has already caused a bug once
 
 **Force and polarity**
+
+- **Wine force transport uses explicit X/Y coordinates.** Single-axis Cartesian effects for
+  X and Y collapse to the same polar direction in Wine/evdev. Its condition slots are fixed
+  physical X/Y too. `ForceAxisLayout` supplies two axes with `(1,0)` / `(0,1)` directions;
+  each spring updates only its own condition slot and leaves the other entirely zero. Native
+  Windows retains its single-axis layout. Never repair routing by changing force signs, gains,
+  calibration scores or position coordinates. Wine optional conditions cannot fall back to a
+  single Y slot. The four polarity measurements and setup gate remain mandatory.
 
 - Walls are **constant forces, never springs.** A DirectInput spring on this base tops out
   around 0.3 DI units per axis count, which cannot produce a wall at any coefficient. A test
@@ -371,7 +395,7 @@ runners cannot load, so anything worth testing must not touch it.
   suite does not replace a new hardware comparison of the corridor.
 - **Handbrake travel stays in device coordinates.** The endpoints alone choose pull direction;
   mirrors only relabel gears. Endpoints are rig facts, excluded from shared profiles. Analog
-  output owns only vJoy Z, resets on free stick/calibration/loss/stop/mode change, and requires
+  output owns only vJoy Z or Linux joystick Z, resets on free stick/calibration/loss/stop/mode change, and requires
   release after acquisition or changed output mapping. Retry axis failures through the existing
   vJoy backoff. Mechanical feel remains independent of game telemetry; stale effects go silent.
   Start/end are explicit Geometry controls over the full raw axis, in either direction. The
@@ -556,6 +580,18 @@ runners cannot load, so anything worth testing must not touch it.
 
 **Safety ordering**
 
+- **Linux UDP liveness belongs to the engine.** `GearOutputConnection` services its optional
+  nonblocking backend every tick; no background heartbeat may preserve a stalled loop's state.
+  Full snapshots and ACKs use a random session and ordered sequence. Startup/recovery is neutral,
+  recent ACKs gate input, and the native bridge clears all buttons/Z on a 500 ms lease expiry.
+  Reconnect republishes only a usable held gear, never an old sequential pulse; handbrake
+  release-to-arm still applies. Keep network retries behind the existing output backoff and
+  receive work bounded. This path must never touch AB9 force/calibration math or firmware.
+  The receiver may refresh its current HID report while idle to resync new Wine readers,
+  but that refresh must never renew the UDP receive lease or prevent its timeout clear.
+  The optional Forza mirror shares that same lease, state and neutral clear. An output failure
+  must close all mirrors before any further ACK; the original identity remains unchanged.
+
 - **Native AB9 setup stays off the force loop.** A separate CDC worker requires the exact AB9
   USB identity and firmware 1.1.5.2 or newer, re-checks before writing, and reads each write
   back. The virtual engine is torn down first; hardware torque is muted and verified before
@@ -641,7 +677,8 @@ runners cannot load, so anything worth testing must not touch it.
   Geometry, Feel and Effects modals; Options retains setup and rig controls. Firmware H-pattern
   exposes only the mode control and device status, while both virtual modes share plugin tuning.
 - **Output selection is independent of the base's effect provider.** First-run completion checks
-  the selected vJoy device or native role availability. A completed setup never loses Main due
+  the selected vJoy device, native role availability, or the Linux loopback endpoint configuration.
+  Linux runtime readiness separately requires a recent bridge ACK. A completed setup never loses Main due
   to output loss. Firmware H-pattern neither queries nor runs plugin output. Calibration and
   onboard-write pauses clear every held output, including optional H neutral. Role availability
   does not prove Control Mapper's output device or game bindings work.

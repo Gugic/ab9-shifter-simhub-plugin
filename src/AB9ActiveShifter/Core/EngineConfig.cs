@@ -22,6 +22,8 @@ namespace AB9ActiveShifter.Core
         public bool AutoRetakeBase = true;
         public uint VJoyDeviceId = 1;
         public GearOutputMode OutputMode = GearOutputMode.VJoy;
+        public string LinuxUdpAddress = "127.0.0.1";
+        public int LinuxUdpPort = LinuxUdpProtocol.DefaultPort;
         public string[] ControlMapperRoles = GearOutputConfig.CopyRoles(null);
 
         /// <summary>

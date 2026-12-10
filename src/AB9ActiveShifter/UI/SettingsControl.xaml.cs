@@ -1232,6 +1232,7 @@ namespace AB9ActiveShifter.UI
             if (e != null) RefreshDirtyMarker(e.PropertyName);
 
             if (e == null || e.PropertyName == nameof(ShifterSettings.OutputMode)
+                || e.PropertyName == nameof(ShifterSettings.LinuxUdpPort) || e.PropertyName == nameof(ShifterSettings.LinuxUdpAddress)
                 || e.PropertyName == nameof(ShifterSettings.Pattern))
                 RefreshOutputSettings();
             else if (e.PropertyName == nameof(ShifterSettings.ControlMapperRoles) && UsesControlMapper)
@@ -1306,7 +1307,7 @@ namespace AB9ActiveShifter.UI
                 {
                     if (UsesControlMapper)
                         RefreshControlMapperRoles(false);
-                    else
+                    else if (!UsesLinuxUdp)
                     {
                         _vjoyReady = CanCarryGears(VJoyDeviceProbe.ProbeOne(_boundSettings.VJoyDeviceId));
                     }
@@ -1630,10 +1631,13 @@ namespace AB9ActiveShifter.UI
                 }
                 if (engine == null || !engine.IsRunning || !engine.Snapshot.DeviceConnected)
                 {
+                    string detail = engine != null ? engine.Snapshot.StatusMessage : null;
                     if (engine != null) engine.CancelCalibration();
                     _stopAfterCalibration = false;
                     Plugin.Settings.Enabled = false;
-                    MessageBox.Show("The base could not be opened. Check its connection and close other applications using it.",
+                    string message = "The base could not be opened. Check its connection and close other applications using it.";
+                    if (!string.IsNullOrWhiteSpace(detail)) message += "\n\n" + detail;
+                    MessageBox.Show(message,
                         "AB9 Active Shifter", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
@@ -1866,7 +1870,8 @@ namespace AB9ActiveShifter.UI
                     ? "Base: connected" + (string.IsNullOrEmpty(snap.DeviceName) ? "" : " (" + snap.DeviceName + ")")
                     : "Base: not connected";
 
-                string outputName = selectedOutput == GearOutputMode.ControlMapper ? "Control Mapper" : "vJoy";
+                string outputName = selectedOutput == GearOutputMode.LinuxUdp ? "Linux UDP"
+                    : selectedOutput == GearOutputMode.ControlMapper ? "Control Mapper" : "vJoy";
                 OutputText = !running ? outputName + ": not active"
                     : snap.OutputMode != selectedOutput ? outputName + ": changing output"
                     : snap.OutputConnected ? outputName + (selectedOutput == GearOutputMode.ControlMapper ? ": roles active" : ": connected")

@@ -15,8 +15,8 @@ base does not send you through setup again.
 You need **SimHub**, .NET Framework 4.8, and a DirectInput force-feedback flight stick. The
 **MOZA AB9** is the tested base; its onboard controls require firmware **1.1.5.2 or newer**.
 Other DirectInput FFB sticks use the generic mode and require their own polarity measurement.
-For gear output, choose either SimHub's **Control Mapper** or **vJoy** in step 3.
-Handbrake output requires direct vJoy with its **Z axis** enabled.
+For gear output, choose SimHub's **Control Mapper**, **vJoy**, or **Linux Virtual Controller (UDP)**
+in step 3. Handbrake supports direct vJoy with its **Z axis** enabled or the Linux joystick Z axis.
 
 1. Download the zip from the [latest release](https://github.com/Gugic/ab9-shifter-simhub-plugin/releases/latest).
 2. **Close SimHub**, then copy `AB9ActiveShifter.dll` from the zip into
@@ -44,6 +44,12 @@ is free. Select **Moza AB9**, then click **Prepare base** under **1 · Prepare t
 selects flight mode and DirectInput feedback, applies the profile's onboard settings, verifies
 them, and leaves plugin output off. You do not need to enter the Cockpit values by hand.
 If the base was just connected or its port was busy, use **Refresh base** and try again.
+Under Wine, use the Linux build with sysfs CDC detection; an AB9 visible to AZOM or DirectInput
+may still lack the Windows `usbser` registry entry required by older builds. See
+[Wine AB9 detection](troubleshooting.md#ab9-appears-in-linuxazom-but-native-setup-cannot-find-it-under-wine).
+If discovery succeeds but **Measure polarity** cannot open the base, check its DirectInput
+FFB capabilities separately. Wine's raw-HID path can expose axes/buttons while reporting zero
+effects; see [Wine calibration open failure](troubleshooting.md#wine-measure-polarity-fails-to-open-the-base).
 
 ![First-run Setup with Moza AB9 selected: Prepare base and the direct vJoy output](img/setup-ab9.png)
 
@@ -73,12 +79,18 @@ Open **2 · Base and output** and select **Output**. After setup, these controls
 | --- | --- |
 | **vJoy (direct)** | Install [vJoy](https://sourceforge.net/projects/vjoystick/), create a virtual device with **14 buttons** in Configure vJoy, then select it under **Device**. Use **Refresh** after changing its configuration. The picker shows button counts and ownership. |
 | **SimHub Control Mapper (native)** | Enable SimHub's Control Mapper feature, configure its keyboard or controller output, and assign existing roles to the plugin's gear mappings. Follow the steps below. |
+| **Linux Virtual Controller (UDP)** | Run `python3 linux-bridge/ab9_bridge.py` on Linux; use **Address** `127.0.0.1` and matching **UDP port** (default `29709`). [Permissions, demo and Proton guide](linux-virtual-controller.md). No vJoy driver or Control Mapper required. |
 
 Fourteen vJoy buttons cover every gear pattern. An eight-button device covers H patterns but cannot
 send sequential buttons 9–10 or PRND buttons 11–14. If Control Mapper also uses vJoy, give it a
 different virtual device so the two outputs do not compete for ownership.
 
-For **Handbrake (analog)**, choose **vJoy (direct)** and enable its **Z axis** in Configure vJoy.
+For **Forza on Linux**, if adding the virtual shifter puts the wheel second and loses FFB,
+see the optional [Forza input mirror](linux-virtual-controller.md#forza-controller-order).
+It leaves the existing controller and other games' bindings intact.
+
+For **Handbrake (analog)**, choose **vJoy (direct)** with its **Z axis** enabled in Configure vJoy,
+or **Linux Virtual Controller (UDP)** with the native bridge running.
 Under **Options → Handbrake travel calibration**, use free stick to capture the released start
 and full-pull end, at least 8000 counts apart. Release to start before braking can arm. Bind
 the virtual Z axis in the game; Control Mapper supplies button roles for the gear patterns.
@@ -119,12 +131,18 @@ DirectInput, and effect direction can differ by axis and effect family.
 3. Click **Finish setup** to open **Main**. This becomes available when the base is present,
    polarity is confirmed, and the chosen output is ready. For Control Mapper, that means
    its feature is loaded and at least one assigned role exists for the current pattern;
-   still check every required binding in the game.
+   still check every required binding in the game. Linux UDP checks endpoint configuration at
+   setup; enable the shifter afterward to establish a bridge connection, then verify game input.
 
 If a probe says the stick **barely moved**, leave the cap in place. Check that nothing is
 resisting the lever and, in generic mode, that built-in centring is off. Only then raise
 **Calibration force (%)** from its 10% default and try again. Do not tick the manual
 **Polarity confirmed - remove the 10% force cap** override to bypass an inconclusive result.
+
+If a forward/back probe instead moves the lever left/right under Wine, correct the
+[force-axis transport](troubleshooting.md#wine-measure-polarity-fails-to-open-the-base) before
+another measurement. More strength cannot repair an axis-routing error. **Finish setup**
+correctly remains disabled until both axes and both effect families are measured conclusively.
 
 Calibration belongs to the rig, not a profile. You do not repeat it for each preset. To
 revisit these controls later, open **Options → Polarity calibration**; **Measure again**

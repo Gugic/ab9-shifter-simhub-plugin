@@ -38,6 +38,7 @@ namespace AB9ActiveShifter.Output
     public interface IHandbrakeOutput
     {
         bool HandbrakeAvailable { get; }
+        /// <summary>Logical braking from 0 to HandbrakeModel.OutputMax (10000), scaled by the backend.</summary>
         void SetHandbrake(int value);
     }
 }
