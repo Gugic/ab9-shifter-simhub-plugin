@@ -67,6 +67,8 @@ namespace AB9ActiveShifter
         private bool _freeStick;
         private uint _vJoyDeviceId = 1;
         private GearOutputMode _outputMode = GearOutputMode.VJoy;
+        private string _linuxUdpAddress = "127.0.0.1";
+        private int _linuxUdpPort = LinuxUdpProtocol.DefaultPort;
         private string[] _controlMapperRoles = GearOutputConfig.CopyRoles(null);
         private int _vendorId = 0x346E;
         private int _productId = 0x1000;
@@ -409,7 +411,7 @@ namespace AB9ActiveShifter
             get { return _outputMode; }
             set
             {
-                if (value != GearOutputMode.VJoy && value != GearOutputMode.ControlMapper) value = GearOutputMode.VJoy;
+                if (value != GearOutputMode.VJoy && value != GearOutputMode.ControlMapper && value != GearOutputMode.LinuxUdp) value = GearOutputMode.VJoy;
                 if (_outputMode == value) return;
                 _outputMode = value;
                 OnChanged(nameof(OutputMode));
@@ -417,6 +419,9 @@ namespace AB9ActiveShifter
             }
         }
         public int OutputModeIndex { get { return (int)OutputMode; } set { OutputMode = (GearOutputMode)value; } }
+
+        public string LinuxUdpAddress { get { return _linuxUdpAddress; } set { Set(ref _linuxUdpAddress, value ?? "127.0.0.1"); } }
+        public int LinuxUdpPort { get { return _linuxUdpPort; } set { Set(ref _linuxUdpPort, Math.Max(1, Math.Min(65535, value))); } }
 
         /// <summary>Copied at both boundaries: editing an array must not mutate a running config.</summary>
         public string[] ControlMapperRoles
@@ -1073,6 +1078,8 @@ namespace AB9ActiveShifter
                 ProductId = ProductId,
                 VJoyDeviceId = VJoyDeviceId,
                 OutputMode = OutputMode,
+                LinuxUdpAddress = LinuxUdpAddress,
+                LinuxUdpPort = LinuxUdpPort,
                 ControlMapperRoles = ControlMapperRoles,
                 TickHz = TickHz,
                 AutoRetakeBase = AutoRetakeBase,
@@ -1387,6 +1394,8 @@ namespace AB9ActiveShifter
                 FreeStick = d.FreeStick;
                 VJoyDeviceId = d.VJoyDeviceId;
                 OutputMode = d.OutputMode;
+                LinuxUdpAddress = d.LinuxUdpAddress;
+                LinuxUdpPort = d.LinuxUdpPort;
                 ControlMapperRoles = d.ControlMapperRoles;
                 VendorId = d.VendorId;
                 ProductId = d.ProductId;

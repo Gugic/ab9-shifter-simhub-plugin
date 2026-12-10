@@ -24,6 +24,23 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  linux-output:
+    name: Linux output and portable regressions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Portable regression suite
+        run: dotnet test tests/AB9ActiveShifter.Portable.Tests -c Release
+      - name: Build production UDP sender smoke test
+        run: dotnet build tools/LinuxUdpSmoke -c Release
+      - name: Native bridge and cross-language integration
+        env:
+          AB9_DOTNET: dotnet
+        run: python3 -m unittest discover -s linux-bridge/tests -v
+
   build:
     name: Build, test, package
     # WPF and net48 need Windows; this is not portable to a Linux runner.

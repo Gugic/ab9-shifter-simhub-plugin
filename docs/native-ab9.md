@@ -4,14 +4,14 @@ The mode switch belongs to the rig, while the gate tune belongs to a profile:
 
 | Mode | Gate and gear output | Basic base effects |
 | --- | --- | --- |
-| **Generic FFB stick** | Plugin geometry, DirectInput forces and selected vJoy or Control Mapper output | DirectInput spring, damper, friction and inertia |
+| **Generic FFB stick** | Plugin geometry, DirectInput forces and selected gear output | DirectInput spring, damper, friction and inertia |
 | **Moza AB9** | The same plugin geometry, forces, telemetry effects and selected gear output | Cockpit-compatible onboard settings |
 | **Moza AB9 native H-Pattern** | MOZA's firmware gate and physical AB9 buttons | Managed outside the plugin; plugin tuning is unavailable |
 
 Both virtual modes keep the plugin's additional effects: wall damping and friction, detents,
 lockouts, home spring and game-driven feedback. Only the basic effects supported by Cockpit
 change provider. DirectInput base effects are suppressed in Moza AB9 so they do not double
-its onboard effects. Moza AB9 native H-Pattern releases the virtual engine and either plugin gear output entirely.
+its onboard effects. Moza AB9 native H-Pattern releases the virtual engine and selected plugin gear output entirely.
 If HidHide hides the AB9, make it visible to the game to bind its firmware gear buttons.
 
 ## Setup and profiles
@@ -24,9 +24,9 @@ completion, Main shows the working shifter and Options retains those rig setting
 disconnect does not reset setup completion. Geometry, Feel and Effects open from Main; the
 Geometry monitor remains above its scrolling controls.
 
-The **Output** choice under **Base and output** selects **vJoy (direct)** or **SimHub Control
-Mapper (native)** independently of the operating mode. It remains a rig preference across
-shared-profile and provider changes. Both backends participate in calibration cleanup and
+The **Output** choice under **Base and output** selects **vJoy (direct)**, **SimHub Control
+Mapper (native)** or **Linux Virtual Controller (UDP)** independently of the operating mode.
+It remains a rig preference across shared-profile and provider changes. All backends participate in calibration cleanup and
 the pause/resume around onboard writes. Control Mapper dispatches roles asynchronously, so
 the engine submits releases before stopping forces without claiming when the game sees them.
 
@@ -37,11 +37,17 @@ Selection saves the rig preference and leaves plugin output off; it performs no 
 No force or gear press is emitted without fresh input from an acquired base. The selected output
 can remain acquired across a disconnect, with its buttons clear, when the master switch is on.
 
-**Prepare base** in **Moza AB9** requires a successful read from a live `usbser` interface with VID `346E`,
+**Prepare base** in **Moza AB9** requires a successful read from a live CDC interface with VID `346E`,
 PID `1000`, and firmware **1.1.5.2 or newer**. AB6, wheelbases, unknown firmware and older
 firmware are excluded. Multiple connected AB9s are refused rather than choosing one arbitrarily.
 Close Cockpit, Pit House and AZOM's AB9 connection to release the COM port. Each transaction
-releases the port afterward. Generic FFB stick remains usable with other DirectInput bases.
+releases the port afterward.
+
+Under **Wine**, discovery reads `/sys/class/tty/ttyACM*` for the exact AB9 (`346E:1000`,
+`cdc_acm`, interface `00`) and matches it to the prefix's `dosdevices` COM alias by file
+metadata, without opening any port; R9, AB6 and a second AB9 are refused. The Linux root must
+be visible to Wine (normally `Z:`). Windows keeps the `usbser` registry path.
+Generic FFB stick remains usable with other DirectInput bases.
 
 Native settings are read once when Feel opens, with no periodic reads while driving or while
 the editor stays open. Options' **Refresh base** action requests another read when needed. Status shows
@@ -103,7 +109,8 @@ and the installed Cockpit `as23_parameter.db` / DeviceSdk command metadata (read
 Transport: 115200 baud, 8N1, AB9 CDC interface `MI_00`, target device `12`; replies use `21`.
 Frame: `7E N group device payload checksum`. Zero-length replies are valid. Checksum starts at
 `0D` and includes preceding wire bytes. Body/checksum `7E` bytes are doubled on wire. Discovery
-uses the exact USB registry identity and live COM inventory, then a group `09` presence reply.
+uses the exact USB identity (Windows registry or Wine sysfs) and live COM inventory, then a
+group `09` presence reply.
 
 | Parameter | Command | Width | Values |
 | --- | --- | --- | --- |

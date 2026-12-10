@@ -5,3 +5,5 @@ obj/
 *.suo
 Directory.Build.props.user
 artifacts/
+__pycache__/
+*.pyc

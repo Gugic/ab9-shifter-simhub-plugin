@@ -432,3 +432,37 @@ overflowed negative, the first write never fired, and **every constant force in 
 dead** while looking perfectly healthy in logs and UI. Explicit `primed` booleans replaced the
 sentinel. Symptom to recognise: walls and detents feel absent while calibration still visibly
 moves the stick.
+## Linux under Wine, 2026-11
+
+Measured on one AB9 (firmware 1.1.5.2) with SimHub in a Wine 11.17 prefix, alongside a MOZA R9.
+
+**CDC port.** Linux showed the AB9 as `346e:1000` on `ttyACM0` (`cdc_acm`, interface `00`,
+class `2/2/0`). Wine exposed it as `COM33` but registered only the HID `MI_02` interface, not
+the `MI_00` + `usbser` record Windows discovery looks for, so **Prepare base** found no port.
+Matching the sysfs node to the prefix's `dosdevices/com33` by file metadata, without opening it,
+then read firmware 1.1.5.2 and `CanManage=True`. Wine's own serial inventory later dropped
+`COM33` while the alias still worked, which is why discovery reads the aliases directly.
+
+**Force feedback interface.** Over Wine's raw-HID path DirectInput listed the AB9 with 8 axes
+and 128 buttons but **no ForceFeedback flag and zero effects**; opening it failed with
+`0x80004001`. Over the evdev path (WineBus table in the
+[Linux guide](linux-virtual-controller.md#prepare-simhubs-wine-prefix-for-the-ab9)) a second
+interface appeared with 8 axes, 79 buttons, ForceFeedback and eleven effect types, including
+constant force, spring and damper. The first VID/PID match was an empty interface, so
+selection now requires the FFB flag.
+
+**Force axes.** With each axis as its own one-axis effect, the forward/back probes moved the
+lever **left/right**: X scored about 24000–25000 counts and both Y probes exactly zero, at 10%
+and 20% probe force. Wine turns a one-axis Cartesian direction into the same polar direction
+whichever axis it names, and evdev indexes condition slots in physical X/Y order. With explicit
+X/Y axes and separate condition slots, all four probes were conclusive: constant X −24123,
+constant Y −24034, spring X 18927, spring Y 12247 — both constant signs inverted, both spring
+signs correct. That differs from the Windows result above; signs are per rig and transport.
+
+**Forza Horizon 6 device order.** In the game's runtime (Xodus Nexus,
+`11.0-experimental-g86b2e622`) DirectInput listed the virtual shifter first, then R9, then
+the AB9, because Wine sorts by VID and `0001` precedes `346E`. FH6 sends FFB only to Device 1,
+and its saved FFB destination at one point moved to the input-only shifter. The bridge's mirror
+at `7F09:AB09`, with the original virtual device and the AB9 hidden in that prefix, listed R9
+first with FFB, and wheel FFB and AB9 sequential shifting worked together. Saving bindings
+inside the game could still drop wheel FFB until a game-only restart; that cause is unknown.

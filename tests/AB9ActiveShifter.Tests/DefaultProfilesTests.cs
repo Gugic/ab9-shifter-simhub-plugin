@@ -207,7 +207,13 @@ namespace AB9ActiveShifter.Tests
                 string capturedHash = BitConverter.ToString(hash.ComputeHash(
                     Encoding.UTF8.GetBytes(NativeEffectsData.Validate(s.NativeEffectsJson))))
                     .Replace("-", "").ToLowerInvariant();
+                // .NET 8's round-trip double formatter emits more digits than .NET Framework.
+                // Pin each runtime's serialization of the same captured data; never retune it.
+#if NET8_0_OR_GREATER
+                Assert.Equal("89b367adf71e97d818b0b923c62d5abdf9bbfbc5adfde39821744d5d8fc3202b", capturedHash);
+#else
                 Assert.Equal("6594ac1021f23abb3cc177db88c0bfcfe818bf689a7e5c2ed55c341005a6b045", capturedHash);
+#endif
             }
 
             string json = ProfileTransfer.Export(new ShifterProfile { Name = DefaultProfiles.SportShortThrowName, Settings = s });

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Compile the actual production logic and the entire existing test suite without WPF,
+         SimHub, SharpDX or vJoy. The separate net48 build still compiles the full plugin. -->
+    <Compile Include="../AB9ActiveShifter.Tests/*.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Core/*.cs" Exclude="../../src/AB9ActiveShifter/Core/ShifterEngine.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/ShifterSettings.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/ShifterProfiles.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/DefaultProfiles*.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/ProfileTransfer.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/NativeEffectsData.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/ScsShiftTelemetryReader.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/PluginInfo.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Updates/ReleaseInfo.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/UI/ControlMapperFeatureSettings.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Output/IGearOutput.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Output/IControlMapperRoles.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Output/ControlMapperGearOutput.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Output/LinuxUdpGearOutput.cs" />
+  </ItemGroup>
+</Project>

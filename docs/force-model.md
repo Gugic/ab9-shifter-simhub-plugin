@@ -21,6 +21,16 @@ All of this lives in `Core/ForceComposer.cs`, which is pure and fully unit-teste
   once, at the very end. The yield and shaping stages compare force sign against velocity sign, so
   flipping earlier would make them compare unlike things.
 
+## DirectInput axis transport under Wine
+
+A transport correction, not a new force shape. Wine turns a one-axis Cartesian direction into
+the same polar direction whichever axis it names, and evdev indexes condition slots in physical
+X/Y order, so the Y probes moved X and scored zero at 10% and 20%. **Raising probe strength
+cannot fix that.** Under Wine, `EffectSet` therefore gives each constant and spring both axes,
+direction `(1,0)` or `(0,1)`, and only its own condition slot populated; native Windows keeps
+one axis per effect. With it all four probes were conclusive
+([measured](hardware.md#linux-under-wine-2026-11)), and every rig still needs four of its own.
+
 ## Optional base effects
 
 The shipped **Sequential (stiff, short)** preset captures **Sequential (stiff, short) 2** from
