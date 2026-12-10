@@ -22,6 +22,8 @@ namespace AB9ActiveShifter.Device
         private const int MaxStrikes = 3;
 
         private readonly Joystick _joystick;
+        private readonly bool _pairedAxes;
+        private readonly int _conditionYIndex;
 
         private Effect _springX;
         private Effect _springY;
@@ -40,8 +42,8 @@ namespace AB9ActiveShifter.Device
         private EffectParameters _pInertia;
 
         // Held so the arrays the ConditionSets reference are the ones being mutated.
-        private readonly Condition[] _condX = new Condition[1];
-        private readonly Condition[] _condY = new Condition[1];
+        private readonly Condition[] _condX;
+        private readonly Condition[] _condY;
         private readonly ConstantForce _forceX = new ConstantForce();
         private readonly ConstantForce _forceY = new ConstantForce();
 
@@ -77,14 +79,18 @@ namespace AB9ActiveShifter.Device
         /// <summary>What the last failed write meant, as far as the driver would say.</summary>
         public DeviceFault LastFault { get; private set; }
 
-        private EffectSet(Joystick joystick)
+        private EffectSet(Joystick joystick, bool pairedAxes)
         {
             _joystick = joystick;
+            _pairedAxes = pairedAxes;
+            _conditionYIndex = new ForceAxisLayout(pairedAxes, true).ConditionIndex;
+            _condX = new Condition[pairedAxes ? 2 : 1];
+            _condY = new Condition[pairedAxes ? 2 : 1];
         }
 
         public static EffectSet Create(Joystick joystick, int damperCoefficient, out string error)
         {
-            var set = new EffectSet(joystick);
+            var set = new EffectSet(joystick, WineAb9PortDiscovery.IsWine);
             try
             {
                 set.Build(damperCoefficient);
@@ -101,6 +107,7 @@ namespace AB9ActiveShifter.Device
 
         private void Build(int damperCoefficient)
         {
+            if (_pairedAxes) Log.Info("Wine FFB transport: explicit X/Y vectors and separate X/Y condition slots.");
             _pSpringX = BuildConditionParameters(JoystickOffset.X, _condX);
             _springX = CreateAndStart(EffectGuid.Spring, _pSpringX);
 
@@ -114,7 +121,8 @@ namespace AB9ActiveShifter.Device
             _constantY = CreateAndStart(EffectGuid.ConstantForce, _pConstantY);
 
             // These conditions are optional: unsupported types must not prevent the virtual
-            // gate from working. Try both axes, then Y alone, once per device acquisition.
+            // gate from working. Try both axes, then Y alone on native Windows. Wine must
+            // keep explicit X/Y slots even for a Y-only condition; never fall back to slot 0.
             HasDamper = TryBuildOptionalCondition(EffectGuid.Damper, "damper", damperCoefficient,
                 out _damper, out _pDamper);
             _lastDamper = damperCoefficient;
@@ -128,7 +136,7 @@ namespace AB9ActiveShifter.Device
             out Effect effect, out EffectParameters parameters)
         {
             return TryBuildCondition(guid, name, coefficient, true, out effect, out parameters)
-                || TryBuildCondition(guid, name, coefficient, false, out effect, out parameters);
+                || (!_pairedAxes && TryBuildCondition(guid, name, coefficient, false, out effect, out parameters));
         }
 
         private bool TryBuildCondition(Guid guid, string name, int coefficient, bool bothAxes,
@@ -185,9 +193,12 @@ namespace AB9ActiveShifter.Device
             }
         }
 
-        private static EffectParameters BuildConditionParameters(JoystickOffset axis, Condition[] conditions)
+        private EffectParameters BuildConditionParameters(JoystickOffset axis, Condition[] conditions)
         {
-            conditions[0] = new Condition
+            var layout = new ForceAxisLayout(_pairedAxes, axis == JoystickOffset.Y);
+            // The other axis stays an all-zero condition, including its saturations. Wine's
+            // evdev adapter indexes these slots in physical X/Y order, not rgdwAxes order.
+            conditions[layout.ConditionIndex] = new Condition
             {
                 Offset = 0,
                 PositiveCoefficient = 0,
@@ -209,14 +220,15 @@ namespace AB9ActiveShifter.Device
                 Envelope = null,
                 Parameters = new ConditionSet { Conditions = conditions }
             };
-            p.Axes = new[] { (int)axis };
-            p.Directions = new[] { 1 };
+            p.Axes = layout.Axes;
+            p.Directions = layout.Directions;
             return p;
         }
 
-        private static EffectParameters BuildConstantParameters(JoystickOffset axis, ConstantForce force)
+        private EffectParameters BuildConstantParameters(JoystickOffset axis, ConstantForce force)
         {
             force.Magnitude = 0;
+            var layout = new ForceAxisLayout(_pairedAxes, axis == JoystickOffset.Y);
 
             var p = new EffectParameters
             {
@@ -230,8 +242,8 @@ namespace AB9ActiveShifter.Device
                 Envelope = null,
                 Parameters = force
             };
-            p.Axes = new[] { (int)axis };
-            p.Directions = new[] { 1 };
+            p.Axes = layout.Axes;
+            p.Directions = layout.Directions;
             return p;
         }
 
@@ -281,14 +293,14 @@ namespace AB9ActiveShifter.Device
 
             if (!_springsPrimed || !frame.SpringX.Equals(_lastSpringX))
             {
-                if (WriteCondition(_springX, _pSpringX, _condX, frame.SpringX, "springX"))
+                if (WriteCondition(_springX, _pSpringX, _condX, 0, frame.SpringX, "springX"))
                     _lastSpringX = frame.SpringX;
                 else ok = false;
             }
 
             if (!_springsPrimed || !frame.SpringY.Equals(_lastSpringY))
             {
-                if (WriteCondition(_springY, _pSpringY, _condY, frame.SpringY, "springY"))
+                if (WriteCondition(_springY, _pSpringY, _condY, _conditionYIndex, frame.SpringY, "springY"))
                     _lastSpringY = frame.SpringY;
                 else ok = false;
             }
@@ -365,14 +377,14 @@ namespace AB9ActiveShifter.Device
         }
 
         private bool WriteCondition(Effect effect, EffectParameters parameters, Condition[] conditions,
-                                    SpringPreset preset, string name)
+                                    int index, SpringPreset preset, string name)
         {
-            conditions[0].Offset = preset.Offset;
-            conditions[0].PositiveCoefficient = preset.PositiveCoefficient;
-            conditions[0].NegativeCoefficient = preset.NegativeCoefficient;
-            conditions[0].PositiveSaturation = preset.PositiveSaturation;
-            conditions[0].NegativeSaturation = preset.NegativeSaturation;
-            conditions[0].DeadBand = preset.DeadBand;
+            conditions[index].Offset = preset.Offset;
+            conditions[index].PositiveCoefficient = preset.PositiveCoefficient;
+            conditions[index].NegativeCoefficient = preset.NegativeCoefficient;
+            conditions[index].PositiveSaturation = preset.PositiveSaturation;
+            conditions[index].NegativeSaturation = preset.NegativeSaturation;
+            conditions[index].DeadBand = preset.DeadBand;
 
             return SetParameters(effect, parameters, name);
         }

@@ -78,7 +78,7 @@ namespace AB9ActiveShifter
 
             // This machine's hardware and loop.
             "VendorId", "ProductId", "VendorIdHex", "ProductIdHex", "VJoyDeviceId", "TickHz",
-            "OutputMode", "OutputModeIndex", "ControlMapperRoles",
+            "OutputMode", "OutputModeIndex", "ControlMapperRoles", "LinuxUdpAddress", "LinuxUdpPort",
             "AutoRetakeBase",
             "HandbrakeRestY", "HandbrakeFullPullY",
 
@@ -128,7 +128,7 @@ namespace AB9ActiveShifter
             "PolarityConfirmed", "InvertConstantX", "InvertConstantY", "CalibrationForcePct",
             "InvertSpringX", "InvertSpringY", "BaseSpringPolarityConfirmed",
             "VendorId", "ProductId", "VJoyDeviceId", "TickHz",
-            "OutputMode", "ControlMapperRoles",
+            "OutputMode", "ControlMapperRoles", "LinuxUdpAddress", "LinuxUdpPort",
             "AutoRetakeBase",
             "HandbrakeRestY", "HandbrakeFullPullY",
             "PedalDeviceId", "PedalAxisIndex", "PedalRawMin", "PedalRawMax",

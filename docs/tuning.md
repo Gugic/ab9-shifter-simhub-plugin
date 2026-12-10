@@ -87,10 +87,16 @@ retried; a release with no verified DLL can still be opened for manual installat
 
 ## Setup and gear output
 
-**Setup → Base and output → Output** selects **vJoy (direct)** or **SimHub Control Mapper
-(native)**. After setup the same controls live under **Options → Base and output**. This choice
-is independent of the **OPERATING MODE** selector: both virtual modes support either output.
+**Setup → Base and output → Output** selects **vJoy (direct)**, **SimHub Control Mapper
+(native)**, or **Linux Virtual Controller (UDP)**. After setup the same controls live under **Options → Base and output**. This choice
+is independent of the **OPERATING MODE** selector: both virtual modes support all three outputs.
 Firmware **Moza AB9 native H-Pattern** uses the base's own buttons and hides plugin output controls.
+
+**Linux Virtual Controller (UDP)** shows **Address** (localhost `127.0.0.1`, read-only) and
+**UDP port** (default `29709`, `1–65535`, applied when the field loses focus). Run the native bridge
+with the same port. Setup verifies endpoint configuration; runtime connection requires a recent
+bridge reply. It exposes the same 14 button meanings as vJoy and an analog Z axis without a vJoy
+driver or Control Mapper. [Linux instructions and limits](linux-virtual-controller.md).
 
 Direct vJoy uses the **Device** picker and **Refresh** to choose its virtual controller;
 14 buttons cover all patterns. Keep its device separate from any vJoy device used by Control
@@ -631,7 +637,8 @@ firms up sooner, Linear stays even, and S curve eases both ends. **Curve amount 
 the chosen shape in. Mechanical feel and braking response can be tuned separately.
 The base spring is suppressed in this pattern so it does not pull toward the wrong rest point.
 
-Analog handbrake uses vJoy Z. Enable that axis in vJoyConf and bind it in the game.
+Analog handbrake uses vJoy Z (enable it in vJoyConf) or the Linux Virtual Controller Z axis.
+Bind that axis in the game. Control Mapper remains button-only.
 Control Mapper remains button-only. The handbrake preset also includes engine and rear-wheel
 lock feedback in Effects.
 
