@@ -48,7 +48,7 @@ dotnet build
 dotnet test tests/AB9ActiveShifter.Tests
 ```
 
-914 tests (833 upstream, 26 Linux UDP, 35 discovery and 20 force-axis layout cases), all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
+914 tests, all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
 the pure release parser in `Updates/ReleaseInfo.cs`, and role output through a fake API. Keep them that way — they are the only
 automated check on force arithmetic, and a sign error here drives a 12 Nm base the wrong way.
 
