@@ -113,8 +113,8 @@ game's prefix.
 
 ## Games
 
-Used for about a month with Assetto Corsa, Assetto Corsa Competizione, Assetto Corsa EVO and
-Forza Horizon 6. Bind the buttons in each game as you would vJoy's. If the game does not see the
+Known to work with Assetto Corsa, Assetto Corsa Competizione, Assetto Corsa EVO and Forza
+Horizon 6. Bind the buttons in each game as you would vJoy's. If the game does not see the
 device, disable Steam Input for it first, then check the node ACLs and the game's own Proton
 prefix; seeing the device in SimHub's prefix proves nothing about another prefix.
 
