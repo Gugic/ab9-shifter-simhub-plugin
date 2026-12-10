@@ -44,12 +44,7 @@ is free. Select **Moza AB9**, then click **Prepare base** under **1 · Prepare t
 selects flight mode and DirectInput feedback, applies the profile's onboard settings, verifies
 them, and leaves plugin output off. You do not need to enter the Cockpit values by hand.
 If the base was just connected or its port was busy, use **Refresh base** and try again.
-Under Wine, use the Linux build with sysfs CDC detection; an AB9 visible to AZOM or DirectInput
-may still lack the Windows `usbser` registry entry required by older builds. See
-[Wine AB9 detection](troubleshooting.md#ab9-appears-in-linuxazom-but-native-setup-cannot-find-it-under-wine).
-If discovery succeeds but **Measure polarity** cannot open the base, check its DirectInput
-FFB capabilities separately. Wine's raw-HID path can expose axes/buttons while reporting zero
-effects; see [Wine calibration open failure](troubleshooting.md#wine-measure-polarity-fails-to-open-the-base).
+Under Wine, prepare SimHub's prefix first; see the [Linux guide](linux-virtual-controller.md#prepare-simhubs-wine-prefix-for-the-ab9).
 
 ![First-run Setup with Moza AB9 selected: Prepare base and the direct vJoy output](img/setup-ab9.png)
 
@@ -79,15 +74,11 @@ Open **2 · Base and output** and select **Output**. After setup, these controls
 | --- | --- |
 | **vJoy (direct)** | Install [vJoy](https://sourceforge.net/projects/vjoystick/), create a virtual device with **14 buttons** in Configure vJoy, then select it under **Device**. Use **Refresh** after changing its configuration. The picker shows button counts and ownership. |
 | **SimHub Control Mapper (native)** | Enable SimHub's Control Mapper feature, configure its keyboard or controller output, and assign existing roles to the plugin's gear mappings. Follow the steps below. |
-| **Linux Virtual Controller (UDP)** | Run `python3 linux-bridge/ab9_bridge.py` on Linux; use **Address** `127.0.0.1` and matching **UDP port** (default `29709`). [Permissions, demo and Proton guide](linux-virtual-controller.md). No vJoy driver or Control Mapper required. |
+| **Linux Virtual Controller (UDP)** | Run `python3 linux-bridge/ab9_bridge.py` on Linux with the same **UDP port** (default `29709`). See the [Linux guide](linux-virtual-controller.md). |
 
 Fourteen vJoy buttons cover every gear pattern. An eight-button device covers H patterns but cannot
 send sequential buttons 9–10 or PRND buttons 11–14. If Control Mapper also uses vJoy, give it a
 different virtual device so the two outputs do not compete for ownership.
-
-For **Forza on Linux**, if adding the virtual shifter puts the wheel second and loses FFB,
-see the optional [Forza input mirror](linux-virtual-controller.md#forza-controller-order).
-It leaves the existing controller and other games' bindings intact.
 
 For **Handbrake (analog)**, choose **vJoy (direct)** with its **Z axis** enabled in Configure vJoy,
 or **Linux Virtual Controller (UDP)** with the native bridge running.
@@ -138,11 +129,6 @@ If a probe says the stick **barely moved**, leave the cap in place. Check that n
 resisting the lever and, in generic mode, that built-in centring is off. Only then raise
 **Calibration force (%)** from its 10% default and try again. Do not tick the manual
 **Polarity confirmed - remove the 10% force cap** override to bypass an inconclusive result.
-
-If a forward/back probe instead moves the lever left/right under Wine, correct the
-[force-axis transport](troubleshooting.md#wine-measure-polarity-fails-to-open-the-base) before
-another measurement. More strength cannot repair an axis-routing error. **Finish setup**
-correctly remains disabled until both axes and both effect families are measured conclusively.
 
 Calibration belongs to the rig, not a profile. You do not repeat it for each preset. To
 revisit these controls later, open **Options → Polarity calibration**; **Measure again**

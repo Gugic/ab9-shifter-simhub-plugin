@@ -1,33 +1,5 @@
 # Troubleshooting
 
-For **Linux Virtual Controller (UDP)**, use the [Linux diagnostics](linux-virtual-controller.md#hardware-free-demonstration-and-diagnostics)
-and [Proton/device-order checklist](linux-virtual-controller.md#wine-proton-sdl-and-steam-input).
-Check the bridge log and port first, then UHID/hidraw/input permissions, Linux input events,
-the game's Proton prefix, Steam Input and game bindings in that order. `--dry-run` proves
-transport only and creates no joystick; connected status does not prove game recognition.
-
-**Forza loses wheel FFB after editing a binding, although the wheel is still Device 1** —
-on the tested FH6/Wine setup, even rebinding throttle to the same input stopped FFB.
-The saved profile still targeted the wheel correctly, and a full game-only restart restored
-forces. Finish and save all input bindings, then restart **Forza only** once; keep SimHub
-running. Do not undo the saved shift direction or the Forza mirror ordering to address this
-symptom. The internal reload failure and a fix without restarting remain unverified. See the
-[measured case](hardware.md#forza-controller-ordering-observed-on-linux-2026-11-22).
-
-**Forza starts without wheel FFB even though no bindings were edited this session** —
-check the saved primary/FFB destination as well as device order. In the tested setup the
-game's saved profile later persisted the input-only Forza mirror as both destinations, with
-the wheel's steering bindings unchanged and the wheel still first in DirectInput enumeration.
-Close the game and point both destinations back at the wheel; the cause was not established.
-A USB removal after startup can separately invalidate the game's connection. Correcting saved
-routing does not establish a USB repair or recover a running game's stale FFB connection.
-
-**AB9 has gate forces but Forza stops accepting shifts** — check the active saved mapping,
-not just the plugin's enabled switch. In the tested setup the game returned to a
-raw-controller profile that shifted on the wheel's paddles, after a successful test on the
-profile bound to the shifter. Binding the AB9's shift buttons in every profile the game may
-select avoids depending on which one is active.
-
 [Documentation](README.md) · [Setup guide](setup.md) · [Tuning reference](tuning.md)
 
 **"No device with VID 346E / PID 1000 found"** — the base is off, in a different mode, or another
@@ -101,70 +73,26 @@ vJoy or bridge device in `joy.cpl`.
 
 **Direct vJoy gears do not register in the game** — check `joy.cpl`: the vJoy device should light button *i*
 while gear *i* is held. If it does, the binding is the problem, not the plugin.
-## AB9 appears in Linux/AZOM but native setup cannot find it under Wine
 
-Confirm `lsusb -d 346e:1000` and a matching AB9 entry under `/dev/serial/by-id`. An AB9 joystick
-in DirectInput proves HID access, not CDC configuration access. Older plugin builds searched
-only the Windows USB/usbser registry, which Wine may not populate for the CDC interface.
-The Linux build now validates sysfs and maps the exact physical AB9 to its live COM alias.
-Discovery logs `AB9 discovery: Wine sysfs /dev/ttyACM… -> COM…` when it succeeds.
+## Linux and Wine
 
-Use the build that reads current `dosdevices/com*` aliases directly. Older Linux builds also
-required `SerialPort.GetPortNames()` to report the alias, reintroducing a Windows inventory
-dependency even when Linux and the prefix had a valid mapping. A regression with COM33 omitted
-from that inventory reproduces the old error; filesystem-based discovery still finds the
-verified AB9. No new preparation or polarity measurement is needed just to repair discovery.
+For **Linux Virtual Controller (UDP)**, check the bridge log and port first, then the
+permissions, the game's Proton prefix, Steam Input and the bindings; see the
+[Linux guide](linux-virtual-controller.md). `Linux UDP: connected` proves the bridge answers,
+not that a game sees the device.
 
-If no matching COM alias exists, connect the base before starting SimHub and check the prefix's
-`dosdevices/com*` mappings. Do not assign an arbitrary port or substitute the R9. If the exact
-AB9 port is busy, stop Cockpit/Pit House/AZOM's **AB9** connection; other MOZA devices do not
-need to be reconfigured. **Prepare base** and polarity calibration are separate actions that
-can change hardware settings/move the lever; discovering or reading the base is not calibration.
+**Native setup cannot find the AB9 under Wine** — confirm `lsusb -d 346e:1000` and an AB9 entry
+under `/dev/serial/by-id`, then a `com*` alias for it in the prefix's `dosdevices`. Connect the
+base before starting SimHub, and close AZOM's AB9 connection if the port is busy. A successful
+match logs `AB9 discovery: Wine sysfs /dev/ttyACM… -> COM…`. Never substitute another port.
 
-## Wine: Measure polarity fails to open the base
+**Measure polarity fails to open the base, with `0x80004001`** — Wine is exposing the AB9
+through raw HID, which reports no force feedback. Apply the WineBus table in the
+[Linux guide](linux-virtual-controller.md#prepare-simhubs-wine-prefix-for-the-ab9) and restart the
+prefix. linux-simracing-utils undoes it on every `install.sh` run. Never mark polarity confirmed
+to get past this error.
 
-Read the AB9 lines in `Logs/SimHub.txt`. `0x80004001` (`E_NOTIMPL` / DirectInput unsupported)
-does not establish that another application holds the base. On the measured Wine 11.17 setup,
-the AB9's raw-HID interface exposed axes/buttons but no ForceFeedback capability and zero
-effect types. The plugin's reset command was consequently unsupported. A read-only capability
-query, without acquiring or commanding the base, distinguished this from a busy COM port.
-
-Using Wine's Linux evdev backend for the AB9 exposed eleven effect types, including constant
-force, spring and damper. Configure only the SimHub prefix, with SimHub closed, and back up its
-`HKLM\System\CurrentControlSet\Services\winebus` key first. For that measured configuration:
-
-| Wine registry location under `…\Services\winebus` | DWORD value |
-| --- | --- |
-| Root key | `DisableInput=0` (enable Linux input; SDL remained disabled) |
-| `Devices\346E/1000` | `Hidraw=0` (AB9 through evdev) |
-| `Devices\346E` | `Hidraw=1` (retain raw HID for other MOZA models) |
-| `Devices\0001/AB09` | `Hidraw=1` (retain the virtual shifter's raw HID descriptor) |
-
-The slash inside `346E/1000` is part of one subkey name. Preserve explicit raw-HID choices for
-other controllers in a shared prefix. Restart the prefix's Wine processes for bus options to
-reload; stop games/apps using that prefix first. These settings are local to that prefix and
-do not configure a game's separate Proton prefix.
-
-If SimHub was installed by [linux-simracing-utils](https://github.com/srounce/linux-simracing-utils),
-its `install.sh` writes `DisableInput=1` again on **every** run, updates included, so the AB9
-silently loses its FFB interface after an update. Check the root value after re-running it and
-set it back with SimHub closed. From Wine's winebus source (not measured), the table's
-`Hidraw=0` for `346E/1000` with evdev disabled leaves Wine no path to expose the AB9 at all,
-so it may vanish rather than merely lose FFB. A launcher that re-applies the table before
-starting SimHub, with the prefix's Wine processes stopped, keeps it across lsu updates.
-
-Wine may also enumerate an AB9 interface with zero axes/buttons before the usable FFB one.
-The Linux build now selects a matching interface that advertises ForceFeedback. Its calibration
-failure dialog includes the engine status to distinguish missing FFB from exclusive-access
-errors. Finding eleven types proves advertised support only; effect creation, the four polarity
-probes and force behavior still require supervised hardware verification. Never mark polarity
-confirmed to work around this error. See the [measured record](hardware.md#wine-force-feedback-discovery-2026-11-09).
-
-**Calibration runs, but forward/back probes move the lever left/right** — this is an FFB axis
-routing problem, not evidence that the probe is too weak. On the measured Wine evdev setup it
-persisted at 10% and 20%; increasing strength did not make Y respond. Use the build with explicit
-Wine X/Y force vectors and separate spring condition slots, then repeat the supervised polarity
-measurement without raising probe strength. Leave polarity unconfirmed until all four probes
-succeed. The UDP gear-output bridge does not participate in calibration. A
-generic `inconclusive` result alone cannot distinguish this from other causes, including
-centering or probe motion that cancels in the score. See the [axis mismatch record](hardware.md#wine-calibration-axis-mismatch-2026-11-09).
+**Under Wine, the forward/back probes move the lever left/right** — an axis-routing problem, not
+a weak probe; more strength does not help. Builds with the Linux output send explicit X/Y axes
+under Wine. Repeat the measurement and leave polarity unconfirmed until all four probes succeed.
+[Measured case](hardware.md#linux-under-wine-2026-11).
