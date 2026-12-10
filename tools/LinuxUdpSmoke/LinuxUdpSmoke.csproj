@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/AB9ActiveShifter/Core/*.cs" Exclude="../../src/AB9ActiveShifter/Core/ShifterEngine.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/PluginInfo.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Output/IGearOutput.cs" Link="IGearOutput.cs" />
+    <Compile Include="../../src/AB9ActiveShifter/Output/LinuxUdpGearOutput.cs" Link="LinuxUdpGearOutput.cs" />
+  </ItemGroup>
+</Project>

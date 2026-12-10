@@ -38,41 +38,17 @@ namespace AB9ActiveShifter.Device
             {
                 _directInput = new DirectInput();
 
-                IList<DeviceInstance> devices =
-                    _directInput.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly);
-
-                DeviceInstance match = null;
                 var seen = new List<string>();
-
-                foreach (DeviceInstance instance in devices)
-                {
-                    Joystick probe = null;
-                    try
-                    {
-                        probe = new Joystick(_directInput, instance.InstanceGuid);
-                        int vid = probe.Properties.VendorId;
-                        int pid = probe.Properties.ProductId;
-                        seen.Add(string.Format("{0} (VID {1:X4} PID {2:X4})", instance.ProductName, vid, pid));
-
-                        if (vid == cfg.VendorId && pid == cfg.ProductId)
-                        {
-                            match = instance;
-                            break;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Debug("Skipping device " + instance.ProductName + ": " + ex.Message);
-                    }
-                    finally
-                    {
-                        if (probe != null) probe.Dispose();
-                    }
-                }
+                bool matchingWithoutFfb;
+                DeviceInstance match = FindForceFeedbackDevice(_directInput, cfg.VendorId, cfg.ProductId,
+                    seen, out matchingWithoutFfb);
 
                 if (match == null)
                 {
-                    error = string.Format(
+                    error = matchingWithoutFfb
+                        ? "The selected base is detected, but its available interfaces report no DirectInput force feedback. " +
+                          "On Wine, check the device input backend and FFB capabilities; reconnecting the configuration port alone cannot enable effects."
+                        : string.Format(
                         "No device with VID {0:X4} / PID {1:X4} found. Detected: {2}",
                         cfg.VendorId, cfg.ProductId,
                         seen.Count == 0 ? "no game controllers" : string.Join("; ", seen));
@@ -150,6 +126,35 @@ namespace AB9ActiveShifter.Device
                 Close();
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Query-only selection, also callable by a diagnostic probe without acquiring or
+        /// commanding the base. Wine can expose an input-empty interface before the working
+        /// FFB interface for the same VID/PID. Never let that first match hide the usable one.
+        /// </summary>
+        internal static DeviceInstance FindForceFeedbackDevice(DirectInput input, int vendor, int product,
+            IList<string> seen, out bool matchingWithoutFfb)
+        {
+            matchingWithoutFfb = false;
+            foreach (DeviceInstance instance in input.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly))
+            {
+                try
+                {
+                    using (var probe = new Joystick(input, instance.InstanceGuid))
+                    {
+                        int vid = probe.Properties.VendorId;
+                        int pid = probe.Properties.ProductId;
+                        seen.Add(string.Format("{0} (VID {1:X4} PID {2:X4})", instance.ProductName, vid, pid));
+                        if (vid != vendor || pid != product) continue;
+                        if ((probe.Capabilities.Flags & DeviceFlags.ForceFeedback) != 0) return instance;
+                        matchingWithoutFfb = true;
+                        Log.Debug("Skipping matching interface without DirectInput FFB: " + instance.InstanceGuid);
+                    }
+                }
+                catch (Exception ex) { Log.Debug("Skipping device " + instance.ProductName + ": " + ex.Message); }
+            }
+            return null;
         }
 
         /// <summary>

@@ -11,6 +11,7 @@
 | [Tuning reference](tuning.md) | Every dial, live visualizations and symptom-to-setting guidance |
 | [Troubleshooting](troubleshooting.md) | Device ownership, polarity, force behavior and missing gear output |
 | [Safety and notices](safety.md) | Hardware risks, project status, output limits and licensing |
+| [Linux Virtual Controller (UDP)](linux-virtual-controller.md) | Native bridge, permissions, demo, protocol, Proton/game tests and limitations |
 | [Native AB9 configuration](native-ab9.md) | Onboard settings, firmware eligibility, shared profiles and protocol verification |
 
 ## Developing the plugin

@@ -42,6 +42,16 @@ namespace AB9ActiveShifter.Core
         {
             if (_config == null) return false;
             if (Output == null) Output = _factory(_config);
+            bool wasConnected = Output.IsConnected;
+            (Output as IServicedGearOutput)?.Service();
+            // A nonblocking UDP handshake may finish between retry attempts.
+            if (!wasConnected && Output.IsConnected)
+            {
+                _retry.Succeeded();
+                _nextHealthAtMs = nowMs + HealthCheckMs;
+                if (canPublish) Output.SetGear(heldButton);
+                return true;
+            }
             if (Output.IsConnected && nowMs >= _nextHealthAtMs)
             {
                 _nextHealthAtMs = nowMs + HealthCheckMs;

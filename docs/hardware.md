@@ -432,3 +432,124 @@ overflowed negative, the first write never fired, and **every constant force in 
 dead** while looking perfectly healthy in logs and UI. Explicit `primed` booleans replaced the
 sentinel. Symptom to recognise: walls and detents feel absent while calibration still visibly
 moves the stick.
+## Wine CDC discovery, 2026-11-09
+
+Read-only checks on the local AB9 found Linux USB `346e:1000`, CDC `ttyACM0`, `cdc_acm`,
+interface `00` with `INTERFACE=2/2/0`, and a valid matching MODALIAS. Wine exposed `COM33` but
+only the HID `MI_02` USB registry entry, not the Windows `MI_00` + `usbser` record searched by
+the original native-configuration discovery. AZOM's log separately reported sysfs discovery.
+An earlier USB disconnect was real; after reconnection, the remaining failure was the plugin's
+Windows-only discovery assumption.
+
+The new path matched the actual CDC node to `prefix/dosdevices/com33` using zero-access
+`GetFileInformationByHandle` metadata. This was first verified on a pseudoterminal without
+serial reads/writes, then on the exact AB9. A standalone production `RefreshAsync` read returned
+**COM33, firmware 1.1.5.2, native shifter input mode 1, CanManage=True**. No parameter write,
+force effect, preparation or polarity calibration was invoked. This verifies discovery and
+reads, not physical force behavior.
+
+## Wine Force Feedback discovery, 2026-11-09
+
+After the user started the installed build, CDC reads/preparation succeeded, but the user's
+polarity action failed at device opening. SimHub logged DirectInput `0x80004001` (`E_NOTIMPL` /
+unsupported). With SimHub stopped, an x86 SharpDX metadata-only probe found the physical AB9
+at VID/PID `346E:1000`, eight axes, 128 buttons, flags Attached/Emulated, **no ForceFeedback flag
+and zero effects**. Wine's raw-HID parser trace reported unexpected parents for several PID
+subcollections and no usable device-control report. No acquire, reset, effect creation, force
+playback or parameter write was used in these probes.
+
+Linux's input node advertised FF capabilities and was readable/writable by the desktop user.
+An isolated Btrfs copy of the prefix tested Wine's evdev backend while preserving raw HID for
+the virtual shifter. It exposed a second AB9 interface with eight axes, 79 buttons, the
+ForceFeedback capability and **eleven effects**: constant, ramp, square, sine, triangle,
+sawtooth up/down, spring, damper, inertia and friction. The first matching interface had no
+axes/buttons or FFB, so first-VID/PID-match selection still failed.
+
+The same configuration was then installed in the SimHub prefix. The production query-only
+selector skipped the non-FFB interface and selected the eleven-effect interface. The virtual
+shifter remained enumerated. This is metadata evidence, not verification of rendered forces,
+timing, physical polarity or Linux condition-effect behavior.
+
+## Wine calibration axis mismatch, 2026-11-09
+
+The user's next supervised calibration opened the evdev-backed AB9 and ran the effects.
+At both 10% and 20% probe force, X constant/spring measurements produced scores around
+24000–25000 counts, while both Y measurements scored exactly zero. The user confirmed that
+the **forward/back probes physically moved the lever left/right**. This establishes an axis
+routing problem in this setup; a zero calibration score by itself would not establish no
+motion, because it is the sum of two signed probe agreements.
+
+Before the transport correction, the plugin expressed each X/Y constant and spring as a separate one-axis DirectInput
+effect. Wine 11.17's evdev transport uses the first polar direction and condition-array slots
+in Linux's fixed X/Y frame. This is a concrete compatibility suspect for the observed Y-to-X
+behavior, not a confirmed hardware-tested correction. The generic `inconclusive` message can
+also occur on Windows; no corresponding Windows trace was supplied to establish its cause.
+
+The subsequent software correction encodes Wine forces with explicit X/Y vectors and puts Y
+spring data in the second physical condition slot. Twenty new pure regressions reproduce the
+old Y-to-X failure and exercise all four probes through an independent Wine/evdev routing
+model. A no-device x86 .NET Framework probe exercised the actual production parameter builders
+and `EffectSet.Apply` with a **null joystick**: Windows retained its original single-axis
+parameters, Wine used axes `[0,4]` and directions `[1,0]` / `[0,1]`, signed magnitudes and every
+condition field were preserved, unused slots stayed zero, and a free frame cleared both axes.
+No device could be acquired or commanded by that probe. The corrected DLL was installed;
+the later supervised calibration is recorded below.
+
+## Linux calibration confirmation and COM inventory recovery, 2026-11-09
+
+The user's subsequent SimHub log at 04:22 recorded all four conclusive measurements with the
+paired Wine transport: constant X **-24123**, constant Y **-24034**, spring X **18927**, spring Y
+**12247** counts. It logged `Calibration complete; force cap lifted.` The saved rig facts agree:
+both constant signs inverted, both spring signs correct, setup complete. These are this Wine/
+evdev transport's measurements; they differ from the original Windows path above and must not
+be copied between installations as universal device signs. This verifies the supervised probes,
+not game acceptance, timing or a force soak.
+
+Later, USB and DirectInput still saw the base, but the running host reported no matching COM
+alias. The existing detector worked again after stopping SimHub. Its Wine path still depended
+on Windows' serial inventory. A controlled regression temporarily omitted COM33 from that
+inventory without changing its filesystem alias: the preceding DLL reproduced the exact error,
+and the corrected DLL selected COM33. The inventory entry was restored in `finally` in both
+checks. Wine discovery now enumerates current prefix aliases directly, retaining exact AB9
+sysfs and target-identity checks; the connected R9 variant `346E:0012` is excluded.
+
+A synchronous call to the production read-only transaction returned **COM33, firmware 1.1.5.2,
+flight mode 0, CanManage=True**. An earlier threaded standalone helper exceeded its 12-second
+wait; no production transaction timing was changed. The host was left stopped with its master
+off, retaining completed setup and the measured signs. No force, calibration or parameter write
+was run for this check.
+
+## Forza controller ordering observed on Linux, 2026-11-22
+
+Forza Horizon 6 ran under Wine (Xodus Nexus runtime `11.0-experimental-g86b2e622`) with a MOZA
+R9 wheel base, the physical AB9 and the original virtual shifter connected. It steered on R9
+but had **no wheel FFB**, with R9 shown as Device 2. A metadata-only DirectInput helper in the
+game's own runtime, which neither acquired a device nor created an effect, enumerated
+**virtual shifter 0, R9 1, physical AB9 2**: Wine orders by VID/PID, and the virtual shifter's
+local VID `0001` sorts before MOZA's `346E`. The game's saved joystick IDs did not match that
+order, so they are not evidence of enumeration order.
+
+After a combined run with the original virtual shifter, the active profile's saved primary and
+FFB destination had changed from R9 to `0001:AB09`, the input-only shifter. That is a saved
+routing fault in the game; the virtual device advertises no FFB and produced no force.
+
+The bridge's optional mirror, **AB9 Virtual Shifter (Forza)** at `0006:7F09:AB09`, sorts after
+MOZA. With the original virtual shifter and the physical AB9 hidden in the Forza prefix only,
+a query-only check in the same runtime found **R9 index 0 with FFB and the mirror index 1
+without FFB**, with order and instance GUIDs unchanged across a receiver restart. In game, R9
+was Device 1 with **wheel FFB and AB9 sequential shifting working together**. SimHub's own
+prefix still exposed the original virtual device and the physical AB9 for the gate forces.
+
+Two later observations in the same runtime remain unexplained:
+
+- Saving input bindings inside Forza lost wheel FFB even when the bound input was unchanged
+  and R9 stayed Device 1 with correct saved routing. A Forza-only restart, with SimHub left
+  running, restored it. This repeated in that setup.
+- In a later session the saved primary/FFB destination again pointed at the input-only mirror
+  without any binding edit, and the active raw-controller profile had returned to one that
+  shifts on the wheel's paddles. Both were corrected in the saved profile with the game closed;
+  the cause was not established.
+
+R9 USB removals seen in some of these sessions were the wheel base's own (kernel, its USB path);
+several coincided with a rim swap, the rest were not assigned a cause. The AB9 showed no
+disconnect and the bridge no lease loss in those windows.

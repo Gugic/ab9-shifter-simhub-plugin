@@ -64,7 +64,9 @@ namespace AB9ActiveShifter.UI
             MainBaseConnectionWarning.Text = BaseConnectionWarning.Text;
             MainBaseConnectionWarning.Visibility = BaseConnectionWarning.Visibility;
             TabGateText.Text = ready
-                ? UsesControlMapper
+                ? UsesLinuxUdp
+                    ? "Base polarity and Linux UDP endpoint are configured. Finish setup, start the Linux bridge and enable the shifter to connect."
+                    : UsesControlMapper
                     ? "Base polarity and Control Mapper roles are configured. Check its output and game bindings, then finish setup to open Main."
                     : "Base polarity and vJoy output are ready. Finish setup to open Main."
                 : BaseConnectionWarning.Visibility == Visibility.Visible ? "Base is not found. Connect it to continue setup."
@@ -72,6 +74,7 @@ namespace AB9ActiveShifter.UI
                 : !virtualAvailable ? "Choose a virtual mode and prepare the base to continue."
                 : !_boundSettings.PolarityConfirmed ? "Measure polarity before finishing setup."
                 : UsesControlMapper ? "Assign at least one available Control Mapper role for this pattern."
+                : UsesLinuxUdp ? "Configure the Linux UDP output on 127.0.0.1 with a valid port."
                 : "Select an available vJoy device. Check its button count for this pattern.";
         }
 
