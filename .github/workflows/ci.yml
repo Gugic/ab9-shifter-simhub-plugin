@@ -1,36 +1,52 @@
-﻿name: CI
-
-# Every push and pull request gets the same three checks a local build would give:
-# formatting, a full compile including the XAML, and the unit tests that guard the force
-# arithmetic. The plugin DLL is uploaded so any commit on main can be pulled down and tried
-# on a rig without building it.
-#
-# There is no SimHub on a hosted runner, so the build resolves the SimHub API from the
-# reference stubs in build/refs - see that folder's README for why that is safe, and for the
-# local check that proves a stub-built DLL still binds against the real assemblies.
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      preview:
+        description: 'Optional pre-release version, e.g. 0.22.0-rc.1. Leave blank to retry the project version.'
+        type: string
+        required: false
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  UseSimHubStubs: 'true'
 
 jobs:
   build:
     name: Build, test, package
-    # WPF and net48 need Windows; this is not portable to a Linux runner.
     runs-on: windows-latest
-
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the project version against the last stable release
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          $latest = gh api repos/Gugic/ab9-shifter-simhub-plugin/releases/latest --jq .tag_name
+          if ($LASTEXITCODE -ne 0) { throw 'Could not identify the last stable release.' }
+          ./tools/Get-PluginRelease.ps1 -LatestTag $latest -Preview $env:PREVIEW |
+            Tee-Object -FilePath $env:GITHUB_OUTPUT -Append
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -43,44 +59,73 @@ jobs:
         run: dotnet format whitespace AB9ActiveShifter.sln --verify-no-changes --no-restore
 
       - name: Build
-        run: >
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: >-
           dotnet build AB9ActiveShifter.sln
           -c Release --no-restore
           -p:ContinuousIntegrationBuild=true
-          -p:VersionSuffix=ci.${{ github.run_number }}
-          -p:SourceRevisionId=${{ github.sha }}
+          -p:Version=$env:VERSION
+          -p:SourceRevisionId=$env:GITHUB_SHA
 
       - name: Test
-        run: >
+        run: >-
           dotnet test tests/AB9ActiveShifter.Tests/AB9ActiveShifter.Tests.csproj
           -c Release --no-build
           --logger "trx;LogFileName=tests.trx"
           --results-directory artifacts/test-results
 
       - name: Upload test results
-        # Wanted precisely when the tests failed, so this must not be skipped on failure.
-        if: always()
+        if: always() && hashFiles('artifacts/test-results/*.trx') != ''
         uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ github.run_number }}
           path: artifacts/test-results
           retention-days: 14
 
-      - name: Report the built version
+      - name: Check real SimHub bindings on PRs and release candidates
+        if: github.event_name == 'pull_request' || steps.version.outputs.publish == 'true'
         shell: pwsh
         run: |
-          $dll = 'src/AB9ActiveShifter/bin/Release/AB9ActiveShifter.dll'
-          $info = (Get-Item $dll).VersionInfo
-          "Assembly version : $($info.FileVersion)"  | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-          "Product version  : $($info.ProductVersion)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-          "Built against    : reference stubs (build/refs), not a SimHub install" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          # Keep the hosted runner's installation private. Only the plugin goes into artifacts.
+          $version = '9.13.8'
+          $sha256 = '486c8a7f24cb2da4080fce4a9075c9b0363ac6a62fe21cfaf9608e925bb8e549'
+          $dir = Join-Path $env:RUNNER_TEMP 'simhub-install'
+          $zip = Join-Path $env:RUNNER_TEMP 'simhub.zip'
+          $work = Join-Path $env:RUNNER_TEMP 'simhub-setup'
+          $url = "https://github.com/SHWotever/SimHub/releases/download/$version/SimHub.$version.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sha256) { throw 'SimHub checksum mismatch.' }
+          Expand-Archive $zip -DestinationPath $work
+          $setup = Get-ChildItem $work -Filter 'SimHubSetup*.exe' -Recurse | Select-Object -First 1
+          if (!$setup) { throw 'SimHub installer missing.' }
+          $p = Start-Process -FilePath $setup.FullName -WindowStyle Hidden -Wait -PassThru -ArgumentList @(
+            '/VERYSILENT', '/SP-', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`"")
+          if ($p.ExitCode -ne 0) { throw "SimHub installer exited with $($p.ExitCode)." }
+          ./tools/Verify-StubBuild.ps1 -SimHubDir $dir -Dll src/AB9ActiveShifter/bin/Release/AB9ActiveShifter.dll
+
+      - name: Verify the version and package the tested DLL
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./tools/New-PluginPackage.ps1 -Version $env:VERSION
 
       - name: Upload plugin
         uses: actions/upload-artifact@v7
         with:
-          name: AB9ActiveShifter-ci.${{ github.run_number }}
-          path: |
-            src/AB9ActiveShifter/bin/Release/AB9ActiveShifter.dll
-            src/AB9ActiveShifter/bin/Release/AB9ActiveShifter.pdb
+          name: AB9ActiveShifter-${{ steps.version.outputs.version }}
+          path: artifacts/release/
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    needs: build
+    if: >-
+      github.repository == 'Gugic/ab9-shifter-simhub-plugin' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.build.outputs.publish == 'true'
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.build.outputs.version }}

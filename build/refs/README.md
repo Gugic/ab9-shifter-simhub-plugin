@@ -37,14 +37,14 @@ The signatures here were taken by reflecting over the real assemblies rather tha
 documentation. To prove a stub-built DLL still binds, build with the stubs and run:
 
 ```powershell
-powershell -File tools\Verify-StubBuild.ps1
+dotnet build AB9ActiveShifter.sln -c Release -p:UseSimHubStubs=true
+powershell -File tools\Verify-StubBuild.ps1 -Dll src\AB9ActiveShifter\bin\Release\AB9ActiveShifter.dll
 ```
 
 It loads that DLL with the real SimHub assemblies on the resolve path and asks the JIT to
 prepare every method, which forces the runtime to resolve every external type, method and field
-without executing any of it. Anything a stub got wrong fails there instead of on the rig. It
-needs a local SimHub install, so it is a local check, not a CI one — run it before tagging a
-release.
+without executing any of it. Anything a stub got wrong fails there instead of on the rig. CI installs
+a pinned SimHub build after compiling and runs this check on PRs and release candidates.
 
 ## Which reference set a build uses
 

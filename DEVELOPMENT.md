@@ -140,12 +140,13 @@ successful token binding alone cannot verify initialization or WPF behavior.
 To prove a stub-built DLL still binds, on a machine that has SimHub:
 
 ```bash
-powershell -File tools\Verify-StubBuild.ps1
+dotnet build AB9ActiveShifter.sln -c Release -p:UseSimHubStubs=true
+powershell -File tools\Verify-StubBuild.ps1 -Dll src\AB9ActiveShifter\bin\Release\AB9ActiveShifter.dll
 ```
 
-It loads the DLL with the real assemblies on the resolve path and asks the JIT to prepare every
-method, which resolves every external token without executing anything. CI cannot run it, so it is
-the one release gate that stays manual — run it before tagging.
+The 32-bit verifier asks the JIT to prepare methods against the installed assemblies without
+executing the plugin. CI runs this check on PRs and release candidates. When updating SimHub,
+change the installer version and SHA-256 together in `.github/workflows/ci.yml`.
 
 ## How the code fits together
 
@@ -273,22 +274,30 @@ The in-plugin updater uses the latest stable release from this repository. Keep 
 and SHA-256 digest and the DLL's assembly name/version. A ZIP-only release can be announced
 but requires manual installation. Release versions come from the workflow's `-p:Version`;
 build metadata is ignored for update comparison, and a stable release can replace a preview
-of the same numeric version. For a local development deployment, stamp an appropriate version
-explicitly to avoid the bare `0.1.0` development default advertising an older published build.
+of the same numeric version. Local builds use the project's `VersionPrefix` by default.
 
-`.github/workflows/ci.yml` runs on every push and pull request: format check, build against the
-stubs, tests, and the DLL uploaded as an artifact. If you change how the plugin uses SimHub's API,
-add the member to the matching stub **in the same commit** — otherwise CI goes red while your local
-build stays green.
+### Publish a stable release
 
-`.github/workflows/release.yml` is manual (`workflow_dispatch`). Give it a version like `0.9.0` or
-`1.0.0-rc1` and it validates the number, refuses one that is already tagged, builds with the
-version stamped into the assembly, confirms the stamp arrived, packages the DLL with the notices,
-README, `docs/` guides and screenshots, and contributor documents,
-tags the commit and publishes a GitHub Release.
+1. Set `VersionPrefix` in `src/AB9ActiveShifter/AB9ActiveShifter.csproj` to the next
+   `major.minor.patch` in the PR. CI compares `src/`, `build/refs/`, `Directory.Build.props`
+   and `Directory.Build.targets` against the latest stable tag. Changes there require a bump.
+   Leave the version alone for docs, tests or tooling. Recheck the number after rebasing.
+2. Refresh presets if tuning changed and record any rig checks in the PR. CI checks formatting,
+   builds against the stubs, runs tests, checks real SimHub bindings and verifies the DLL version.
+   PRs upload artifacts and cannot publish.
+3. Merge to `main`. When the version is new, CI calls `.github/workflows/release.yml` with
+   the tested artifact. It checks both SHA-256 hashes and publishes `vX.Y.Z` at the tested commit
+   with the standalone DLL, the ZIP (including notices, guides and symbols), and `SHA256SUMS`.
+   Stable releases become Latest. A push with the same published version and unchanged plugin
+   inputs produces a CI build only.
 
-Before running it: `tools\Verify-StubBuild.ps1` on a machine with SimHub, and refresh
-`DefaultProfiles.cs` if the tuning has moved (see *Saved settings* above).
+### Preview or retry
+
+Use **Actions → CI → Run workflow** on `main`. Enter a future version such as
+`0.22.0-rc.1` in **preview** for a pre-release excluded from stable updates. Leave it
+blank to retry the project version after a failed build. A stale run skips publishing if
+`main` has moved. If a tag exists without a complete release, inspect the failed run and
+any draft before proceeding. The workflow never replaces a tag or published assets.
 
 ## Working on it
 
