@@ -109,6 +109,11 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: ./tools/New-PluginPackage.ps1 -Version $env:VERSION
 
+      - name: Check the manifest with the same command used for publishing
+        shell: bash
+        working-directory: artifacts/release
+        run: sha256sum --check --strict SHA256SUMS
+
       - name: Upload plugin
         uses: actions/upload-artifact@v7
         with:
