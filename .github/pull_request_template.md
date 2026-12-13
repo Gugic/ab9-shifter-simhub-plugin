@@ -10,11 +10,11 @@ saying why rather than listing files. Delete any heading that does not apply.
 ## How it was verified
 
 <!--
-`dotnet test` is table stakes and CI already runs it. What matters here is the two things CI
-cannot do:
+`dotnet test` is table stakes and CI already runs it. Include the binding result and any hardware checks.
 
-- `powershell -File tools\Verify-StubBuild.ps1` on a machine with SimHub, if this touches how the
-  plugin uses SimHub's API or its dependencies.
+- CI runs `tools/Verify-StubBuild.ps1` against the pinned SimHub install. Mention local checks
+  against other versions if relevant.
+- Confirm the intended VersionPrefix for plugin changes. Merging a new version publishes it.
 - The rig, if this touches how anything feels. Say what was tried and what it felt like. A feel
   change verified only by arithmetic is not verified - see docs/force-model.md for the list of
   approaches that were correct on paper and wrong in the hand.

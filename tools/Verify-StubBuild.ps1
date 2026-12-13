@@ -3,7 +3,7 @@
     Proves a stub-built AB9ActiveShifter.dll binds against the real SimHub assemblies.
 
 .DESCRIPTION
-    CI has no SimHub install, so it compiles the plugin against the reference stubs in
+    CI compiles the plugin before installing SimHub, using the reference stubs in
     build\refs. Those stubs only help if every signature matches SimHub's real one exactly:
     the compiler bakes the difference between a field read and a property call, and between
     one enum constant and another, straight into our IL. A stub that is subtly wrong produces
@@ -71,11 +71,12 @@ $stubNames = 'SimHub.Plugins', 'GameReaderCommon', 'SimHub.Logging', 'vJoyInterf
 foreach ($ref in $asm.GetReferencedAssemblies()) {
     $loaded = $null
     try { $loaded = [System.Reflection.Assembly]::Load($ref) } catch { }
-    if (-not $loaded) { Write-Host ("  UNRESOLVED  {0}" -f $ref.FullName) -ForegroundColor Red; continue }
+    if (-not $loaded) { throw "Cannot resolve $($ref.FullName) against $SimHubDir." }
     $mark = ''
     if ($stubNames -contains $ref.Name) {
         $fromInstall = $loaded.Location -and $loaded.Location.StartsWith("$SimHubDir\", 'OrdinalIgnoreCase')
-        $mark = if ($fromInstall) { 'real' } else { 'NOT THE INSTALL COPY' }
+        if (-not $fromInstall) { throw "Expected $($ref.Name) from $SimHubDir, loaded $($loaded.Location)." }
+        $mark = 'real'
     }
     Write-Host ("  {0,-24} -> {1} {2}" -f $ref.Name, (Split-Path -Leaf $loaded.Location), $mark)
 }

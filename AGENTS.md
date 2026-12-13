@@ -52,10 +52,15 @@ dotnet test tests/AB9ActiveShifter.Tests
 the pure release parser in `Updates/ReleaseInfo.cs`, and role output through a fake API. Keep them that way — they are the only
 automated check on force arithmetic, and a sign error here drives a 12 Nm base the wrong way.
 
-CI runs exactly this plus `dotnet format whitespace --verify-no-changes`, on every push and
-pull request. It builds against the stubs in `build/refs` because a hosted runner has no
-SimHub; if you change how the plugin uses SimHub's API, add the member to the matching stub in
-the same commit or CI goes red while your local build stays green.
+CI checks formatting, builds against `build/refs` and runs the tests. On PRs and release
+candidates it also runs `tools/Verify-StubBuild.ps1` against a pinned SimHub installation.
+Update the stubs in the same commit as any change to the SimHub API surface used by the plugin.
+
+**Releases follow the project version.** When changing plugin inputs under `src/`, `build/refs/`
+or the root build props or targets, bump `VersionPrefix` in
+`src/AB9ActiveShifter/AB9ActiveShifter.csproj` above the latest stable tag. Merging the bump
+to `main` automatically publishes the tested DLL, ZIP and checksums. Keep the version unchanged
+for documentation or test changes. See `DEVELOPMENT.md` for previews and retries.
 
 Deploy needs SimHub stopped, because it locks the DLL:
 
@@ -261,12 +266,13 @@ tests/AB9ActiveShifter.Tests/
 build/refs/                Reference-only stubs of SimHub's assemblies, so the plugin builds
                            on a machine with no SimHub. Read build/refs/README.md before
                            touching one - a wrong signature builds green and throws on the rig
-tools/Verify-StubBuild.ps1 Proves a stub-built DLL binds against the real SimHub. Needs a
-                           local SimHub install; run it before tagging a release
+tools/Verify-StubBuild.ps1 Checks a stub-built DLL against real SimHub assemblies locally and in CI
+tools/Get-PluginRelease.ps1 Checks the project version against the last stable release
+tools/New-PluginPackage.ps1 Verifies the DLL version and packages the DLL, ZIP and checksums
 tools/Show-ProfileDeltas.ps1 Turns a tuned settings file back into DefaultProfiles.cs
                            assignments, for refreshing what a fresh install starts with
 .github/workflows/         ci.yml (format, build, test, artifact on every push and PR) and
-                           release.yml (manual, versioned, tags and publishes)
+                           release.yml (publishes the verified main build)
 ```
 
 `Core/` stays free of I/O deliberately: the vJoy wrapper is a 32-bit native DLL that test
@@ -740,9 +746,8 @@ are narrow — a broken `main`, or a typo in prose — and if you take one, say 
 - **The PR description is where the reasoning goes**, in the same voice as a commit body: what
   changed and *why*, with any measurement behind it. Squash-merging makes that description the
   commit message on `main`, so write it as one.
-- **Say how it was verified**, because the two checks that matter most cannot run in CI: whether
-  `tools\Verify-StubBuild.ps1` was run against a real SimHub, and whether the change was felt on
-  the rig. A feel change with no hardware note is not ready, however green the tests are — see
+- **Say how it was verified.** Include the result of `tools\Verify-StubBuild.ps1` against
+  real SimHub assemblies and whether the change was felt on the rig. A feel change with no hardware note is not ready, however green the tests are — see
   *Feel changes* below.
 - **CI must be green before merge**: format, build against the stubs, and the full test suite. A
   red PR is not a PR to merge and explain; it is one to fix.
