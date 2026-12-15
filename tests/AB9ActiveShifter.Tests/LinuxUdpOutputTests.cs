@@ -53,6 +53,31 @@ namespace AB9ActiveShifter.Tests
             return output;
         }
 
+        private const int UpBit = 1 << (GearOutputConnection.SequentialUpButton - 1);
+
+        private GearOutputConnection Connection(LinuxUdpGearOutput output)
+        {
+            var connection = new GearOutputConnection(cfg => output);
+            connection.Configure(new EngineConfig { OutputMode = GearOutputMode.LinuxUdp });
+            return connection;
+        }
+
+        // One engine tick in the engine's own order: service the output, then step the pulse.
+        private static void Tick(GearOutputConnection connection, long nowMs, int shift, bool baseOpen = true, int held = 0)
+        {
+            connection.Poll(nowMs, baseOpen, held);
+            if (baseOpen) connection.StepPulse(nowMs, shift, 300);
+        }
+
+        // The bridge's first answer, to the newest snapshot it has been sent.
+        private static void AcknowledgeLast(Transport transport)
+        {
+            byte[] ack = (byte[])transport.Last.Clone();
+            ack[5] = LinuxUdpProtocol.Ack;
+            transport.Replies.Enqueue(ack);
+            transport.AutoAck = true;
+        }
+
         [Fact]
         public void WireFormatHasAFixedGoldenVectorSharedWithTheNativeBridge()
         {
@@ -178,6 +203,72 @@ namespace AB9ActiveShifter.Tests
             _now = 522;
             Assert.True(connection.Poll(_now, true, 3));
             Assert.Equal(4, transport.Buttons);
+        }
+
+        [Fact]
+        public void ShiftsMadeBeforeTheHandshakeStaySilentAfterItAndANewShiftStillPulses()
+        {
+            // The review's timeline: a 300 ms pulse, upshifts at 10 and 200 ms while the bridge has
+            // not answered, and its first ACK at 210 ms. The re-press the second upshift queued used
+            // to put button 9 down at 220 ms, a shift nobody made after the bridge came up.
+            var transport = new Transport { AutoAck = false };
+            var output = new LinuxUdpGearOutput("127.0.0.1", 29709, transport, () => _now);
+            var connection = Connection(output);
+            for (_now = 0; _now < 300; _now++)
+            {
+                if (_now == 210) AcknowledgeLast(transport);
+                Tick(connection, _now, _now == 10 || _now == 200 ? 1 : 0);
+                Assert.Equal(_now >= 210, output.IsConnected);
+            }
+            Assert.All(transport.Sent, packet => Assert.Equal(0, (packet[24] | packet[25] << 8) & UpBit));
+
+            for (; _now < 700; _now++)
+            {
+                Tick(connection, _now, _now == 300 ? 1 : 0);
+                Assert.Equal(_now < 600 ? UpBit : 0, transport.Buttons & UpBit);
+            }
+        }
+
+        [Fact]
+        public void AHeldGearIsStillRepublishedAfterTheHandshakeAndAfterALeaseLoss()
+        {
+            var transport = new Transport { AutoAck = false };
+            var output = new LinuxUdpGearOutput("127.0.0.1", 29709, transport, () => _now);
+            var connection = Connection(output);
+            for (_now = 0; _now < 2500; _now++)
+            {
+                if (_now == 210 || _now == 2000) AcknowledgeLast(transport);
+                if (_now == 600) transport.AutoAck = false; // The bridge stops answering.
+                Tick(connection, _now, 0, true, 3);
+                if (_now < 210 || (_now >= 1200 && _now < 2000))
+                {
+                    Assert.False(output.IsConnected);
+                    Assert.Equal(0, transport.Buttons);
+                }
+                else if (_now < 1000 || _now >= 2000)
+                {
+                    Assert.True(output.IsConnected);
+                    Assert.Equal(4, transport.Buttons);
+                }
+            }
+        }
+
+        [Fact]
+        public void APulsePendingAtABaseLossIsNotPressedWhenTheBaseReturns()
+        {
+            var transport = new Transport { AutoAck = false };
+            var output = new LinuxUdpGearOutput("127.0.0.1", 29709, transport, () => _now);
+            var connection = Connection(output);
+            for (_now = 0; _now < 1000; _now++)
+            {
+                if (_now == 1) AcknowledgeLast(transport);
+                // Two upshifts 10 ms apart leave a re-press pending for 130 ms; the base drops at 120.
+                if (_now == 120) connection.ReleaseAll();
+                bool baseOpen = _now < 120 || _now >= 500;
+                Tick(connection, _now, _now == 100 || _now == 110 ? 1 : 0, baseOpen);
+                if (_now >= 120) Assert.Equal(0, transport.Buttons & UpBit);
+            }
+            Assert.True(output.IsConnected);
         }
 
         [Fact]

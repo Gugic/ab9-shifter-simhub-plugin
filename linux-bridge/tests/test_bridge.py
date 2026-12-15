@@ -16,6 +16,9 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import ab9_bridge as ab9
 
+# The bridge is a Linux program. The protocol and policy tests run anywhere; these need Linux.
+LINUX = sys.platform.startswith("linux")
+
 
 class Sink:
     def __init__(self):
@@ -177,6 +180,7 @@ class UhidTests(unittest.TestCase):
         self.assertIn(bytes.fromhex("29 0e"), ab9.DESCRIPTOR)  # Fourteen button usages.
         self.assertIn(bytes.fromhex("09 30 09 31 09 32"), ab9.DESCRIPTOR)
 
+    @unittest.skipUnless(LINUX, "Opening a UHID device uses Linux-only os.open flags")
     def test_forza_alias_preserves_descriptor_and_original_identity(self):
         creations = []
         for alias in (False, True):
@@ -340,6 +344,7 @@ class MirroredOutputTests(unittest.TestCase):
 
 
 class SocketTests(unittest.TestCase):
+    @unittest.skipUnless(LINUX, "Runs the bridge as a process and expects a clean exit on SIGTERM")
     def test_real_udp_ack_demo_timeout_and_clean_sigterm(self):
         script = pathlib.Path(ab9.__file__)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
@@ -414,6 +419,7 @@ class CSharpIntegrationTests(unittest.TestCase):
         self.assertIn("brake=32767", output)
         self.assertIn("Sender disabled/disconnected", output)
 
+    @unittest.skipUnless(LINUX, "Waits on the sender's stdout pipe with select(), which Windows supports only for sockets")
     def test_actual_bridge_process_restart_recovers_production_sender(self):
         sender = subprocess.Popen([os.environ["AB9_DOTNET"], str(self.smoke), str(self.port), "--restart"],
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
