@@ -73,3 +73,26 @@ vJoy or bridge device in `joy.cpl`.
 
 **Direct vJoy gears do not register in the game** — check `joy.cpl`: the vJoy device should light button *i*
 while gear *i* is held. If it does, the binding is the problem, not the plugin.
+
+## Linux and Wine
+
+For **Linux Virtual Controller (UDP)**, check the bridge log and port first, then the
+permissions, the game's Proton prefix, Steam Input and the bindings; see the
+[Linux guide](linux-virtual-controller.md). `Linux UDP: connected` proves the bridge answers,
+not that a game sees the device.
+
+**Native setup cannot find the AB9 under Wine** — confirm `lsusb -d 346e:1000` and an AB9 entry
+under `/dev/serial/by-id`, then a `com*` alias for it in the prefix's `dosdevices`. Connect the
+base before starting SimHub, and close AZOM's AB9 connection if the port is busy. A successful
+match logs `AB9 discovery: Wine sysfs /dev/ttyACM… -> COM…`. Never substitute another port.
+
+**Measure polarity fails to open the base, with `0x80004001`** — Wine is exposing the AB9
+through raw HID, which reports no force feedback. Apply the WineBus table in the
+[Linux guide](linux-virtual-controller.md#prepare-simhubs-wine-prefix-for-the-ab9) and restart the
+prefix. linux-simracing-utils undoes it on every `install.sh` run. Never mark polarity confirmed
+to get past this error.
+
+**Under Wine, the forward/back probes move the lever left/right** — an axis-routing problem, not
+a weak probe; more strength does not help. Builds with the Linux output send explicit X/Y axes
+under Wine. Repeat the measurement and leave polarity unconfirmed until all four probes succeed.
+[Measured case](hardware.md#linux-under-wine-2026-11).

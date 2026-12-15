@@ -1,0 +1,12 @@
+# Example only. Review and copy manually; nothing installs this file automatically.
+# A dedicated group grants UHID creation, which can create arbitrary virtual HID devices.
+KERNEL=="uhid", SUBSYSTEM=="misc", GROUP="ab9-shifter", MODE="0660"
+# Stable virtual identity: BUS_VIRTUAL=0006, vendor=0001, product=AB09.
+# Put uaccess tags before 73-seat-late.rules so active desktop users receive an ACL.
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", KERNELS=="0006:0001:AB09.*", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="AB9 Virtual Shifter", TAG+="uaccess", ENV{ID_INPUT_JOYSTICK}="1"
+SUBSYSTEM=="input", KERNEL=="js*", ATTRS{name}=="AB9 Virtual Shifter", TAG+="uaccess"
+# Optional --forza-alias mirror. The original controller's identity remains unchanged.
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", KERNELS=="0006:7F09:AB09.*", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="AB9 Virtual Shifter (Forza)", TAG+="uaccess", ENV{ID_INPUT_JOYSTICK}="1"
+SUBSYSTEM=="input", KERNEL=="js*", ATTRS{name}=="AB9 Virtual Shifter (Forza)", TAG+="uaccess"

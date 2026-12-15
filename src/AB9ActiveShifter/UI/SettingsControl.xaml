@@ -262,7 +262,7 @@
                                                 <TextBlock Grid.Row="2" Text="3." FontWeight="SemiBold" />
                                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="Close any application holding the base exclusively." TextWrapping="Wrap" Margin="0,0,0,6" />
                                                 <TextBlock Grid.Row="3" Text="4." FontWeight="SemiBold" />
-                                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Choose vJoy (direct) or SimHub Control Mapper (native) below and configure its output." TextWrapping="Wrap" Margin="0,0,0,6" />
+                                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Choose vJoy (direct), SimHub Control Mapper (native), or Linux Virtual Controller (UDP) below and configure its output." TextWrapping="Wrap" Margin="0,0,0,6" />
                                                 <TextBlock Grid.Row="4" Text="5." FontWeight="SemiBold" />
                                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="Bind the output's buttons or keys in your game." TextWrapping="Wrap" />
                                             </Grid>
@@ -282,6 +282,7 @@
                                             <ComboBox Grid.Column="1" Width="330" HorizontalAlignment="Left" SelectedIndex="{Binding OutputModeIndex, Mode=TwoWay}">
                                                 <ComboBoxItem Content="vJoy (direct)" />
                                                 <ComboBoxItem Content="SimHub Control Mapper (native)" />
+                                                <ComboBoxItem Content="Linux Virtual Controller (UDP)" />
                                             </ComboBox>
                                         </Grid>
                                         <StackPanel x:Name="VJoyPanel">
@@ -292,6 +293,16 @@
                                             </WrapPanel>
                                             <TextBlock x:Name="VJoyHint" TextWrapping="Wrap" Opacity="0.85" Margin="0,2,0,0" />
                                             <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0" Text="Choose a dedicated virtual device that carries gears into your game. Create or resize it in vJoyConf, then refresh. H patterns use up to 8 buttons, sequential uses 9–10, and PRND uses 11–14. If Control Mapper also uses vJoy, give it a different device." />
+                                        </StackPanel>
+                                        <StackPanel x:Name="LinuxUdpPanel" Visibility="Collapsed">
+                                            <WrapPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Address" VerticalAlignment="Center" Width="80" />
+                                                <TextBox Width="150" Text="{Binding LinuxUdpAddress}" IsReadOnly="True" Margin="0,0,16,0" />
+                                                <TextBlock Text="UDP port" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBox Width="80" Text="{Binding LinuxUdpPort, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                            </WrapPanel>
+                                            <TextBlock TextWrapping="Wrap" Opacity="0.85" Text="Run linux-bridge/ab9_bridge.py on Linux with the same UDP port. This creates a 14-button HID joystick with a handbrake Z axis. No vJoy driver or Control Mapper setup is needed. The output status shows connected only after the bridge replies; verify game bindings separately." />
+                                            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0" Text="Setup checks the endpoint configuration. Enable the shifter to connect. See docs/linux-virtual-controller.md for permissions, the hardware-free demo and Proton diagnostics." />
                                         </StackPanel>
                                         <StackPanel x:Name="ControlMapperPanel" Visibility="Collapsed">
                                             <TextBlock TextWrapping="Wrap" Opacity="0.85" Margin="0,0,0,8" Text="Control Mapper is a separate SimHub feature from Controls and events. Enable it below if needed, configure its output and roles, then assign existing roles here. Control Mapper can send keyboard keys, vJoy or Arduino bridge buttons, or SimHub controls. This output choice is separate from the AB9 operating mode." />

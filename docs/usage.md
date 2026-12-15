@@ -76,7 +76,7 @@ Seven, selectable per **profile** on Main:
 | **Sequential** | A sprung fore/aft lever: one shift per stroke, with a click you can tune |
 | **Automatic (P R N D)** | A selector lane: four fixed positions in a line, a button held at whichever one the lever is in. No neutral to come back through and no gear to engage — the lever is always somewhere |
 | **Truck 6** | Three wider columns, six plain slots on buttons 1–6, no reverse anywhere — what each button means is your game's business. Made for Eaton-Fuller-style boxes: add the lockout between the first two columns (the shipped truck preset does exactly that) and you have a low-range gate |
-| **Handbrake (analog)** | A calibrated pull from a chosen start to end, adjustable resistance/return curves and proportional vJoy Z output. The progressive preset includes engine and rear-wheel lock feedback. [Setup and tuning](tuning.md#handbrake) |
+| **Handbrake (analog)** | A calibrated pull from a chosen start to end, adjustable resistance/return curves and proportional vJoy or Linux joystick Z output. The progressive preset includes engine and rear-wheel lock feedback. [Setup and tuning](tuning.md#handbrake) |
 
 **How wide the pattern stands is a dial too.** By default the columns are spread over the whole
 stick, which is right for 7+R and a lot of reach for the three-column patterns — 5+R and the truck
@@ -192,7 +192,7 @@ Available for dashboards and formulas:
 | `GateState` | `Neutral`, `Traveling`, `Engaged` |
 | `GateColumn` | `C1`…`C4`, or `None` |
 | `StickX`, `StickY` | axis positions, 0–65535 |
-| `HandbrakePct` | handbrake input sent to vJoy, 0–100 |
+| `HandbrakePct` | handbrake input sent to the selected analog output, 0–100 |
 | `HandbrakeArmed` | true after release to the calibrated start has armed handbrake output |
 | `DeviceConnected`, `VJoyConnected`, `DeviceName` | connection state |
 | `LoopHz` | measured FFB loop rate |

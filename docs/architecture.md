@@ -18,6 +18,19 @@ One SimHub plugin assembly, `AB9ActiveShifter.dll`, plus a test project. The spl
 
 ## Threading
 
+### Linux UDP output
+
+`LinuxUdpGearOutput` implements `IGearOutput`, `IHandbrakeOutput` and the optional
+`IServicedGearOutput`, which `GearOutputConnection.Poll` services on the engine thread. It
+sends full state on every change and every 20 ms, never from a timer of its own, so a stalled
+engine cannot keep a gear alive. Sockets are nonblocking, receive work is bounded, and
+failures use the connection's existing backoff. It reports connected only after a recent ACK.
+`linux-bridge/ab9_bridge.py` turns each accepted snapshot into a HID report on an input-only
+UHID joystick and clears it when its 500 ms lease expires. The protocol and its loss limits are
+in [the Linux guide](linux-virtual-controller.md#protocol-v1-and-failure-behaviour).
+
+### Existing device and effect lifecycle
+
 **AB9 configuration** is an optional CDC worker, separate from the force and telemetry
 threads. The rig chooses Generic FFB stick, Moza AB9 or Moza AB9 native H-Pattern. Both virtual modes
 run the same gate and selected gear output; Moza AB9 replaces only the basic DirectInput base effects
@@ -88,6 +101,11 @@ Query-only setup enumeration is separate and cannot acquire or render forces. Th
 call `FfbDevice.StopForces()` to kill output when the loop has stopped ticking; it swallows
 everything because the device may already be gone.
 
+`FfbDevice.FindForceFeedbackDevice` picks the first VID/PID match that advertises force
+feedback, because Wine can list an empty AB9 interface first. It only queries metadata.
+Under Wine, CDC discovery matches the sysfs AB9 to a `dosdevices` COM alias by file metadata;
+the Windows registry path is unchanged.
+
 The thread maintains selected output ownership before attempting the base. The base runs
 `SearchDevice → OpenDevice → Run`. `DeviceReconnectPolicy` gates every open with a 1/2/5 s
 failure backoff, including a full second after a device loss even if the next open succeeds.
@@ -136,6 +154,10 @@ percentages while virtual output stays off. Navigating away cancels an unfinishe
 
 ## Effect handling
 
+Under Wine, `ForceAxisLayout` gives every effect explicit X/Y axes and separate condition
+slots, built once at effect creation; native Windows keeps one axis per effect. Frames, signs,
+gain limits and write scheduling are unchanged ([why](force-model.md#directinput-axis-transport-under-wine)).
+
 Handbrake is a separate `GatePattern`, appended without renumbering saved patterns. Its
 `HandbrakeModel` normalizes calibrated Y endpoints, maps travel to braking independently of
 resistance, and owns release-to-arm state. Endpoints belong to `ProfileStore.Machine`; travel,
@@ -169,7 +191,7 @@ segment is introduced at the starting position.
 The optional global base spring is suppressed for handbrake in both providers so the base centre
 cannot compete with the chosen start. Its stored percentage is preserved for other patterns;
 native pattern edits queue verified onboard settings just like base-effect edits. Other base
-conditions are retained. `IHandbrakeOutput` is an optional capability on the vJoy backend;
+conditions are retained. `IHandbrakeOutput` is an optional capability on the vJoy and Linux UDP backends;
 `GearOutputConnection` recreates output on entering/leaving handbrake, including on the same
 vJoy id. Control Mapper explicitly refuses analog handbrake, never mapping it to a button or a
 neutral role. Successful reconnect clears the sent value and arming latch before another pull.
@@ -363,7 +385,10 @@ H-pattern bindings cannot read a shift pulse as "engage 1st"), pressed *before* 
 like every other button. Re-firing
 a button that is still down releases it and delays the next press by 20 ms, because an off-and-on
 inside one tick reads to a game's input poll as one continuous press. Pattern switches clear any
-pulse in flight along with the held gear.
+pulse in flight along with the held gear. The pulse lives on `GearOutputConnection`, so it cannot
+outlive the connection it was pressed on: a shift made while the output is down is dropped, and
+any acquisition, loss, release or replacement of the output forgets a pulse in flight. Otherwise a
+re-press queued before a reconnect or a base loss would fire afterwards as a shift nobody made.
 
 PRND bypasses the gate too, and further: there is no neutral, no travelling and no engage debounce,
 because a selector lever is always in exactly one position. `PrndLane` owns where the four sit and
@@ -433,7 +458,7 @@ Output mode, role assignments, and vJoy id are machine facts, excluded from shar
 Changing backend, active mapping, or native pattern disconnects the old output before creating
 the new one and republishing the held gear. Changing output does not reopen the AB9. Reconnect
 uses the existing 1/2/5/15 s backoff and republishes the current state, except during calibration.
-`OutputConnected` and `OutputError` describe either backend; the existing `VJoyConnected`
+`OutputConnected` and `OutputError` describe the selected backend; the existing `VJoyConnected`
 property continues to mean direct vJoy specifically.
 
 `GearOutputConnection` owns that lifecycle and uses a fakeable `IGearOutput` boundary. It polls
@@ -453,7 +478,7 @@ Readiness establishes that the configured roles exist, not that the selected ext
 is connected or the game accepted them; those are checked in Control Mapper and in the game.
 
 The output choice is independent of `ProfileStore.SelectedOperatingMode`. Both Generic FFB
-stick and Moza AB9 run either backend; firmware H-pattern stops the engine and hides plugin
+stick and Moza AB9 run any of the three backends; firmware H-pattern stops the engine and hides plugin
 output settings. Native configuration clears buttons and releases the base before the CDC
 transaction while retaining output ownership, then resumes presses and forces only through the
 checked `NativeWritePause` path. Calibration
