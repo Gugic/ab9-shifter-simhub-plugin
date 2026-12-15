@@ -109,9 +109,9 @@ DirectInput, and effect direction can differ by axis and effect family.
 
 ![First-run polarity calibration, with the default 10 percent probe and Finish setup still disabled](img/setup-polarity.png)
 
-1. Under **3 · Measure polarity**, take your hands off the stick and click **Measure polarity**.
-   Leave the lever free while the short probes run. The action opens the base for calibration;
-   you do not need to enable the shifter first.
+1. Under **3 · Measure polarity**, bring the stick near the centre, release it and click
+   **Measure polarity**. Leave the lever free while the short probes run. The action opens
+   the base for calibration; you do not need to enable the shifter first.
 2. Wait for a conclusive result for all four combinations: push and spring on each axis.
    The plugin saves the measured signs and lifts its **10% force cap** automatically. In
    **Moza AB9** mode it temporarily clears onboard resistance for the probes, then restores
@@ -125,6 +125,8 @@ If a probe says the stick **barely moved**, leave the cap in place. Check that n
 resisting the lever and, in generic mode, that built-in centring is off. Only then raise
 **Calibration force (%)** from its 10% default and try again. Do not tick the manual
 **Polarity confirmed - remove the 10% force cap** override to bypass an inconclusive result.
+If a spring probe says the stick **started against its stop**, raising the force will not
+help: bring the stick near the centre, release it and measure again.
 
 Calibration belongs to the rig, not a profile. You do not repeat it for each preset. To
 revisit these controls later, open **Options → Polarity calibration**; **Measure again**

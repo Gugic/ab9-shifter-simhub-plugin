@@ -47,8 +47,8 @@ You need **SimHub**, **.NET Framework 4.8**, a DirectInput FFB stick, and either
 3. **Choose output.** Select a direct vJoy device with **14 buttons**, or configure Control Mapper
    and assign its gear roles. Handbrake needs direct vJoy with **Z axis** enabled; capture its
    start/end in Options. [Output instructions](docs/setup.md#3-choose-how-gears-reach-the-game).
-4. **Measure polarity.** Take your hands off the lever, click **Measure polarity**, and wait for
-   all four probes to succeed. Then click **Finish setup**. Leave the 10% cap in place if measurement
+4. **Measure polarity.** Bring the lever near the centre, release it, click **Measure polarity**,
+   and wait for all four probes to succeed. Then click **Finish setup**. Leave the 10% cap in place if measurement
    is inconclusive. [Calibration walkthrough](docs/setup.md#4-measure-polarity-and-finish-setup).
 5. **Try a profile.** Fresh installs select **7+R lockout (short throw, stiff, sport)**. On Main,
    pick a preset, check **Feel → Overall gain** and start low. Turn on

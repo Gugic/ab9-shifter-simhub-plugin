@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AB9ActiveShifter.Core
 {
@@ -38,6 +39,13 @@ namespace AB9ActiveShifter.Core
         /// <summary>Signed agreement between commanded and observed motion, in axis counts.</summary>
         public int Score;
 
+        /// <summary>
+        /// Axis position where each probe began. Logged so a spring that barely moved can be told
+        /// apart from one that started against a stop.
+        /// </summary>
+        public int PositiveOrigin;
+        public int NegativeOrigin;
+
         public int PositiveDeflection;
         public int NegativeDeflection;
         public string Message;
@@ -58,11 +66,31 @@ namespace AB9ActiveShifter.Core
     /// which accelerates away from its anchor and so drives both probes the same way. A probe stops
     /// as soon as the sign is certain, so an inverted spring never reaches its stop.
     ///
+    /// A spring probe needs the stick away from the stops. With the base's own centring off the
+    /// stick stays wherever it was left, and against a stop beyond both anchors an inverted spring
+    /// presses it into that stop in both probes and moves nothing - exactly what a spring that does
+    /// nothing at all would show, so it cannot be read as inverted. The springs are therefore probed
+    /// first, while the stick is still where the user centred it; the constant-force probes work from
+    /// anywhere, a stop included. A spring that still starts against a stop is reported as that,
+    /// because raising the probe force cannot help it.
+    ///
     /// Pure logic: it is handed positions and returns forces, so it can be tested against synthetic
     /// sticks with no hardware.
     /// </summary>
     public sealed class PolarityCalibrator
     {
+        /// <summary>
+        /// The order a calibration run probes in. Springs come first because they are the probes
+        /// a stick left against a stop defeats, and the constant-force probes move the stick.
+        /// </summary>
+        public static IReadOnlyList<CalibrationTarget> ProbeOrder { get; } = Array.AsReadOnly(new[]
+        {
+            CalibrationTarget.SpringX,
+            CalibrationTarget.SpringY,
+            CalibrationTarget.ConstantX,
+            CalibrationTarget.ConstantY
+        });
+
         private const int BaselineMs = 300;
         private const int ProbeMs = 550;
         private const int SettleMs = 400;
@@ -75,6 +103,9 @@ namespace AB9ActiveShifter.Core
 
         /// <summary>How far off centre the probe spring is anchored, in DirectInput units.</summary>
         private const int SpringProbeOffset = 3000;
+
+        /// <summary>A probe origin this close to either end of travel is against the stop, in axis counts.</summary>
+        private const int StopMargin = 3000;
 
         private enum Phase { Baseline, ProbePositive, Settle, ProbeNegative, Complete }
 
@@ -95,6 +126,7 @@ namespace AB9ActiveShifter.Core
         /// </summary>
         private int _probeOrigin = GateGeometry.AxisCenter;
 
+        private int _positiveOrigin;
         private int _extreme;
         private int _positiveDeflection;
         private int _negativeDeflection;
@@ -192,8 +224,17 @@ namespace AB9ActiveShifter.Core
             _probeOrigin = position;
             _extreme = 0;
 
-            if (next == Phase.ProbePositive) _expectedPositive = ExpectedDirection(1, position);
+            if (next == Phase.ProbePositive)
+            {
+                _positiveOrigin = position;
+                _expectedPositive = ExpectedDirection(1, position);
+            }
             else if (next == Phase.ProbeNegative) _expectedNegative = ExpectedDirection(-1, position);
+        }
+
+        private static bool AgainstStop(int position)
+        {
+            return position <= GateGeometry.AxisMin + StopMargin || position >= GateGeometry.AxisMax - StopMargin;
         }
 
         /// <summary>Which way a healthy device would move the stick for this probe.</summary>
@@ -259,13 +300,23 @@ namespace AB9ActiveShifter.Core
             {
                 Target = _target,
                 Score = score,
+                PositiveOrigin = _positiveOrigin,
+                NegativeOrigin = _probeOrigin,
                 PositiveDeflection = _positiveDeflection,
                 NegativeDeflection = _negativeDeflection
             };
 
             string what = char.ToUpperInvariant(Describe()[0]) + Describe().Substring(1);
 
-            if (Math.Abs(score) < MinimumScore)
+            if (Math.Abs(score) < MinimumScore && _isSpring && (AgainstStop(_positiveOrigin) || AgainstStop(_probeOrigin)))
+            {
+                int stop = AgainstStop(_positiveOrigin) ? _positiveOrigin : _probeOrigin;
+                result.Outcome = CalibrationOutcome.Inconclusive;
+                result.Message = what + ": inconclusive, the stick started against its stop (axis position " +
+                                 stop + "), where an inverted spring cannot move it. Bring the stick near " +
+                                 "the centre, release it and measure again.";
+            }
+            else if (Math.Abs(score) < MinimumScore)
             {
                 result.Outcome = CalibrationOutcome.Inconclusive;
                 result.Message = what + ": inconclusive, the stick barely moved (" + Math.Abs(score) +
