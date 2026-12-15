@@ -161,5 +161,6 @@ AB9_DOTNET=dotnet python3 -m unittest discover -s linux-bridge/tests -v
 
 The portable project runs the pure production sources and every existing test on .NET 8. The
 bridge tests drive the real C# sender against the real receiver in `--dry-run`, so they do not
-prove kernel device creation or game recognition. Measurements on a physical AB9 are in
+prove kernel device creation or game recognition. On other systems the three tests that start
+the bridge process or open UHID are skipped. Measurements on a physical AB9 are in
 [hardware.md](hardware.md#linux-under-wine-2026-11).

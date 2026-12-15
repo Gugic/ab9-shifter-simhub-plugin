@@ -48,7 +48,7 @@ dotnet build
 dotnet test tests/AB9ActiveShifter.Tests
 ```
 
-914 tests, all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
+917 tests, all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
 the pure release parser in `Updates/ReleaseInfo.cs`, and role output through a fake API. Keep them that way — they are the only
 automated check on force arithmetic, and a sign error here drives a 12 Nm base the wrong way.
 
@@ -178,7 +178,8 @@ src/AB9ActiveShifter/
   Output/IControlMapperRoles.cs Role API boundary, faked in I/O-free output tests
   Output/SimHubControlMapperRoles.cs Public SimHub role API; one interface owns press and release
   Core/GearOutputConfig.cs Output choice, role meanings, pattern masking and change detection
-  Core/GearOutputConnection.cs Independent ownership, health checks and bounded reconnect (fake API)
+  Core/GearOutputConnection.cs Independent ownership, health checks, bounded reconnect and the
+                           sequential pulse, which no connection change outlives (fake API)
   Updates/                 ReleaseInfo (pure release/version/asset policy), UpdateService
                            (background checks), UpdateInstaller (verified atomic DLL replacement)
   UI/                      SettingsControl.xaml (first-run Setup, Main/Options, tuning modals)
@@ -587,8 +588,9 @@ runners cannot load, so anything worth testing must not touch it.
   recovery are neutral, recent ACKs gate input, and the bridge clears all buttons and Z when
   its 500 ms lease expires. Its idle HID refresh and the optional Forza mirror never renew that
   lease, and a failed output closes every mirror before the next ACK. Reconnect republishes
-  only a usable held gear, never an old sequential pulse. This path never touches force math,
-  calibration or firmware.
+  only a usable held gear, never an old sequential pulse: a shift made while the output is down
+  is dropped, and every acquisition, loss, release or replacement forgets the pulse in flight.
+  This path never touches force math, calibration or firmware.
 
 - **Native AB9 setup stays off the force loop.** A separate CDC worker requires the exact AB9
   USB identity and firmware 1.1.5.2 or newer, re-checks before writing, and reads each write

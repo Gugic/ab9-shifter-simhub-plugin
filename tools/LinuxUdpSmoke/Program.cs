@@ -29,8 +29,11 @@ try
         output.SetGear(3);
         Pump(100);
         Console.WriteLine("RESTART_NOW");
+        // Check after every service call. A receiver restarted at once answers the first neutral
+        // snapshot after the lease expires, so the loss can last a single call and a check made
+        // only between longer pumps never sees it.
         var clock = Stopwatch.StartNew();
-        while (output.IsConnected && clock.ElapsedMilliseconds < 5000) Pump(10);
+        while (output.IsConnected && clock.ElapsedMilliseconds < 5000) { output.Service(); Thread.Sleep(2); }
         if (output.IsConnected) throw new Exception("Restart test did not lose the bridge");
         Console.WriteLine("LOST");
         Connect();

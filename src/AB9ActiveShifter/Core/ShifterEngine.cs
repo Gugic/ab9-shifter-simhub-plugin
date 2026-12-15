@@ -47,21 +47,8 @@ namespace AB9ActiveShifter.Core
         private int _handbrakeValue;
         private ForceComposer _composer;
 
-        // Sequential pulse bookkeeping, engine thread only. A pending press exists so that
-        // re-firing the same button leaves a gap a 60 Hz game poll can actually see - an
-        // off-and-on inside one tick reads as one long press.
-        //
-        // The pulse buttons sit ABOVE every gear button (the highest is 8, 7+R's reverse) so
-        // no game binding can mean two things. On buttons 1/2 they collided with 1st and 2nd
-        // gear: a game still carrying H-pattern bindings would read an upshift pulse as
-        // "engage 1st", at any speed.
-        private const int SeqUpButton = 9;
-        private const int SeqDownButton = 10;
-        private const int SeqRefireGapMs = 20;
-        private int _pulseButton;
-        private int _pulsePending;
-        private long _pulseOffAtMs;
-        private long _pulseOnAtMs;
+        // The sequential pulse itself lives on _outputConnection, so that no connection change
+        // can leave one behind to fire later.
         private ShiftDir _seqPushed = ShiftDir.None;
 
         // The hard lockout's released flag: a level set from SimHub's action thread and read
@@ -723,7 +710,7 @@ namespace AB9ActiveShifter.Core
 
                     // Buttons before forces, pulses included: the game sees the shift at
                     // least as early as the hand feels the click.
-                    StepPulse(cfg, nowMs, st.Shift);
+                    _outputConnection.StepPulse(nowMs, st.Shift, cfg.SeqPulseMs);
 
                     frame = _composer.ComposeSequential(x, y, _velocity.X, _velocity.Y, dtMs, fx.VibY,
                                                         st.Shift != 0);
@@ -1090,12 +1077,7 @@ namespace AB9ActiveShifter.Core
 
                 // Drop any held gear or pulse: the probes move the stick, and a button left
                 // down through that would look to a game like a shift the user never made.
-                if (_output != null)
-                {
-                    _output.ReleaseAll();
-                }
-                _pulseButton = 0;
-                _pulsePending = 0;
+                _outputConnection.ReleaseAll();
                 _stateMachine.Resync(x, y);
                 _seqMachine.Resync(y);
                 _prndMachine.Resync(y);
@@ -1106,7 +1088,7 @@ namespace AB9ActiveShifter.Core
             if (_calibrator == null && _calibrationQueue.Count == 0)
             {
                 if (!_calibrationOutputHeld) return false;
-                if (_output != null) _output.ReleaseAll();
+                _outputConnection.ReleaseAll();
                 _effects.Apply(ForceComposer.FreeFrame(), nowMs);
                 PublishSnapshot(x, y, loopHz);
                 return true;
@@ -1146,7 +1128,7 @@ namespace AB9ActiveShifter.Core
                     _stateMachine.Resync(x, y);
                     _seqMachine.Resync(y);
                     _prndMachine.Resync(y);
-                    if (_output != null) _output.ReleaseAll();
+                    _outputConnection.ReleaseAll();
 
                     _calibrationPendingOrActive = false;
                     RaiseCalibrationFinished();
@@ -1317,7 +1299,9 @@ namespace AB9ActiveShifter.Core
                 _status = reason;
             }
 
-            if (_output != null) _output.ReleaseAll();
+            // A pulse pending at the loss is forgotten too, or the first tick after the base
+            // reopens would press it for a stroke made before the loss.
+            _outputConnection.ReleaseAll();
             DisposeEffects();
             DisposeDevice();
             _phase = EnginePhase.SearchDevice;
@@ -1358,14 +1342,9 @@ namespace AB9ActiveShifter.Core
             EngineConfig previous = _activeConfig;
             _activeConfig = cfg;
 
+            // Releases the previous backend, its mapping and any pulse in flight before publishing
+            // anything on the new one. Output changes never need to give up the force-feedback base.
             bool outputChanged = _outputConnection.Configure(cfg);
-            if (outputChanged)
-            {
-                // Release the previous backend and its mapping before publishing anything on
-                // the new one. Output changes never need to give up the force-feedback base.
-                _pulseButton = 0;
-                _pulsePending = 0;
-            }
 
             _geometry = cfg.BuildGeometry();
             _composer = new ForceComposer(_geometry, cfg);
@@ -1415,15 +1394,9 @@ namespace AB9ActiveShifter.Core
                 // or the old button would stay down with nothing left to release it. A pulse
                 // in flight is cleared the same way, or switching pattern mid-press would
                 // leave an up/down button held as a phantom gear.
-                if (_output != null)
-                {
-                    if (_pulseButton != 0) _output.SetButton(_pulseButton, false);
-                    if (CanPublishHeldOutput)
-                        _output.SetGear(CurrentHeldButton(cfg));
-                }
-
-                _pulseButton = 0;
-                _pulsePending = 0;
+                _outputConnection.ReleasePulse();
+                if (_output != null && CanPublishHeldOutput)
+                    _output.SetGear(CurrentHeldButton(cfg));
                 _seqPushed = ShiftDir.None;
 
                 // The gate itself moved, which is the only case worth easing into. A force slider
@@ -1508,54 +1481,6 @@ namespace AB9ActiveShifter.Core
             else if (side == -_lockoutReleaseSide)
             {
                 SetLockoutReleased(false);
-            }
-        }
-
-        /// <summary>
-        /// Runs the sequential button pulse. A fresh shift presses its button and schedules the
-        /// release; re-firing a button that is still down releases it first and delays the next
-        /// press by a gap long enough for a game's input poll to observe, because an off-and-on
-        /// inside one millisecond reads as one continuous press.
-        /// </summary>
-        private void StepPulse(EngineConfig cfg, long nowMs, int shift)
-        {
-            if (_output == null) return;
-
-            int hold = Math.Max(SeqRefireGapMs, cfg.SeqPulseMs);
-
-            if (shift != 0)
-            {
-                int button = shift > 0 ? SeqUpButton : SeqDownButton;
-
-                if (_pulseButton == button)
-                {
-                    _output.SetButton(button, false);
-                    _pulseButton = 0;
-                    _pulsePending = button;
-                    _pulseOnAtMs = nowMs + SeqRefireGapMs;
-                }
-                else
-                {
-                    if (_pulseButton != 0) _output.SetButton(_pulseButton, false);
-                    _pulseButton = button;
-                    _pulsePending = 0;
-                    _pulseOffAtMs = nowMs + hold;
-                    _output.SetButton(button, true);
-                }
-                return;
-            }
-
-            if (_pulsePending != 0 && nowMs >= _pulseOnAtMs)
-            {
-                _pulseButton = _pulsePending;
-                _pulsePending = 0;
-                _pulseOffAtMs = nowMs + hold;
-                _output.SetButton(_pulseButton, true);
-            }
-            else if (_pulseButton != 0 && nowMs >= _pulseOffAtMs)
-            {
-                _output.SetButton(_pulseButton, false);
-                _pulseButton = 0;
             }
         }
 
@@ -1909,7 +1834,7 @@ namespace AB9ActiveShifter.Core
             ClearHandbrakeOutput();
             // Order matters and is the same on every path: buttons, then forces, then the
             // device handle. Releasing the device first could leave a gear button stuck.
-            if (_output != null) _output.ReleaseAll();
+            _outputConnection.ReleaseAll();
             DisposeEffects();
             DisposeDevice();
 

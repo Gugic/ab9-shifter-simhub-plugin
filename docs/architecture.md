@@ -385,7 +385,10 @@ H-pattern bindings cannot read a shift pulse as "engage 1st"), pressed *before* 
 like every other button. Re-firing
 a button that is still down releases it and delays the next press by 20 ms, because an off-and-on
 inside one tick reads to a game's input poll as one continuous press. Pattern switches clear any
-pulse in flight along with the held gear.
+pulse in flight along with the held gear. The pulse lives on `GearOutputConnection`, so it cannot
+outlive the connection it was pressed on: a shift made while the output is down is dropped, and
+any acquisition, loss, release or replacement of the output forgets a pulse in flight. Otherwise a
+re-press queued before a reconnect or a base loss would fire afterwards as a shift nobody made.
 
 PRND bypasses the gate too, and further: there is no neutral, no travelling and no engage debounce,
 because a selector lever is always in exactly one position. `PrndLane` owns where the four sit and
