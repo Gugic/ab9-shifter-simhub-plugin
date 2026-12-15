@@ -12,7 +12,7 @@
     <!-- VersionPrefix rather than Version, so CI can append a suffix (-p:VersionSuffix=ci.42)
          and a release can override the lot (-p:Version=0.9.0). Setting Version here would
          make both of those silently ignored. -->
-    <VersionPrefix>0.21.0</VersionPrefix>
+    <VersionPrefix>0.22.0</VersionPrefix>
     <IsSimHubPlugin>true</IsSimHubPlugin>
     <!-- SimHub resolves these from its own folder at runtime; never copy them to output. -->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
