@@ -130,7 +130,9 @@ knock out a gear you are currently holding.
 
 Calibration is queued before the engine starts, so acquisition cannot briefly run a normal
 profile. Pending acquisition and the gaps between individual probes remain part of one active
-calibration. Completion or cancellation holds all DirectInput forces and selected gear output off
+calibration. The spring probes run first, while the stick is still where the user centred it;
+the constant-force probes move it, and work from anywhere, a stop included. Completion or
+cancellation holds all DirectInput forces and selected gear output off
 until a deliberate restart. Successful Moza AB9 setup then reapplies the shared base-effect
 percentages while virtual output stays off. Navigating away cancels an unfinished measurement.
 

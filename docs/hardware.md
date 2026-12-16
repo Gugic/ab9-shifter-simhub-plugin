@@ -83,7 +83,7 @@ four. Until they are confirmed, overall gain is capped at 10%.
 Polarity is **measured, never asked.** A human cannot report it: the base holds itself centred,
 so a correct centring spring and the base's own centring feel identical, while an inverted one
 just feels like a weaker hold. The calibrator pushes each way on each axis for each family and
-scores whether the stick moved the commanded direction. Two details were needed to make it work:
+scores whether the stick moved the commanded direction. Three details were needed to make it work:
 
 - **Measure deflection from a per-probe origin**, not from a single resting baseline. With
   centring effectively off the stick does not return between probes, so a fixed baseline reports
@@ -91,6 +91,26 @@ scores whether the stick moved the commanded direction. Two details were needed 
 - **Score each probe against its expected direction, then sum.** Subtracting the two probes
   cancels out for an inverted spring, which accelerates away from its anchor and therefore drives
   both probes the same way — it scored as "correct" or as zero.
+- **Probe the springs first, from a centred stick.** With centring off, the stick stays wherever
+  the user or the previous probe left it, the fore/aft stops included. Both stops lie beyond the
+  two probe anchors, so an inverted Y spring there presses the stick into the stop in both
+  halves. Measured on firmware 1.1.5.2 in Moza AB9 mode on 2026-12-15: with the constant-force
+  probes first, three runs scored 288, 0 and 955 counts at 10%, 10% and 20% calibration force
+  against the 2000 needed, and a build that logged each probe's origin found Y = 0 with zero
+  deflection in both halves. With the springs first, at 10% on 2026-12-16: left fully back,
+  spring Y logged origins 65535 and 65535 with no deflection and reported the stop. Released at
+  centre, it measured inverted at −14253 from Y = 29137, and all four probes were conclusive.
+  Constant force on Y read correctly from that stop (12012 counts), because one of its halves
+  pushes away from it. No motion at a stop is also what a dead spring shows, so it is reported
+  as a stop, never read as inverted. A stick resting near centre repeatedly logged an origin of
+  exactly 32767; read that value as "near centre", not as a precise position.
+
+Tried and rejected: pushing the stick back toward centre with the constant force measured in
+the same run before each spring half, releasing it within 1500 counts of centre and starting
+the half 45 ms later. With onboard damping cleared for calibration a 10% probe crosses 12000
+counts in about 100 ms, and the stick coasted on to 22814 on X and 42737 on Y, about 10000
+counts past centre. That turned a spring X that had passed in every earlier run into a
+failure. Parking the stick needs a closed-loop stop, not a timed release.
 
 A probe aborts as soon as its direction is certain (12000 counts of deflection), so an inverted
 spring never reaches the stops.

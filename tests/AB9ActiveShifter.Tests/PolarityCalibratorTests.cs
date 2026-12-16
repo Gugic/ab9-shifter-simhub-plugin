@@ -28,17 +28,20 @@ namespace AB9ActiveShifter.Tests
             private readonly double _centering;
             private readonly double _mobility;
             private readonly int _rest;
+            private readonly double _weight;
 
             private double _position;
             private double _velocity;
 
-            public Axis(bool invertConstant, bool invertSpring, double centering, double mobility, int rest)
+            public Axis(bool invertConstant, bool invertSpring, double centering, double mobility, int rest,
+                        double weight = 0)
             {
                 _invertConstant = invertConstant;
                 _invertSpring = invertSpring;
                 _centering = centering;
                 _mobility = mobility;
                 _rest = rest;
+                _weight = weight;
                 _position = rest;
             }
 
@@ -49,7 +52,7 @@ namespace AB9ActiveShifter.Tests
 
             public void Step(int constant, SpringPreset spring)
             {
-                double force = (_invertConstant ? -1 : 1) * constant;
+                double force = (_invertConstant ? -1 : 1) * constant + _weight;
 
                 if (spring.PositiveCoefficient != 0 || spring.NegativeCoefficient != 0)
                 {
@@ -83,10 +86,10 @@ namespace AB9ActiveShifter.Tests
             public StickModel(bool invertConstantX = false, bool invertConstantY = false,
                               bool invertSpringX = false, bool invertSpringY = false,
                               double centering = 0.0, double mobility = 1.0,
-                              int restX = Center, int restY = Center)
+                              int restX = Center, int restY = Center, double weightY = 0.0)
             {
                 X = new Axis(invertConstantX, invertSpringX, centering, mobility, restX);
-                Y = new Axis(invertConstantY, invertSpringY, centering, mobility, restY);
+                Y = new Axis(invertConstantY, invertSpringY, centering, mobility, restY, weightY);
             }
 
             public void Apply(ForceFrame f)
@@ -154,6 +157,59 @@ namespace AB9ActiveShifter.Tests
             Assert.Equal(CalibrationOutcome.Correct, Run(CalibrationTarget.ConstantY, stick()).Outcome);
             Assert.Equal(CalibrationOutcome.Correct, Run(CalibrationTarget.SpringX, stick()).Outcome);
             Assert.Equal(CalibrationOutcome.Inverted, Run(CalibrationTarget.SpringY, stick()).Outcome);
+        }
+
+        [Fact]
+        public void SpringsAreProbedBeforeTheConstantForcesMoveTheStick()
+        {
+            Assert.Equal(new[]
+            {
+                CalibrationTarget.SpringX,
+                CalibrationTarget.SpringY,
+                CalibrationTarget.ConstantX,
+                CalibrationTarget.ConstantY
+            }, PolarityCalibrator.ProbeOrder);
+        }
+
+        [Theory]
+        [InlineData(GateGeometry.AxisMin, -100.0)]
+        [InlineData(GateGeometry.AxisMax, 100.0)]
+        public void AnInvertedSpringAgainstAStopIsReportedAsSuchRatherThanGuessed(int stop, double weight)
+        {
+            // The measured AB9 case: the fore/aft lever settles onto its stop, beyond both probe
+            // anchors, and the inverted spring presses it into that stop in both probes. No motion
+            // is also what a dead spring shows, so this must stay inconclusive - but say why, since
+            // raising the probe force cannot help.
+            var stick = new StickModel(invertSpringY: true, restY: stop, weightY: weight);
+
+            CalibrationResult result = Run(CalibrationTarget.SpringY, stick);
+
+            Assert.Equal(CalibrationOutcome.Inconclusive, result.Outcome);
+            Assert.Equal(stop, result.PositiveOrigin);
+            Assert.Contains("started against its stop (axis position " + stop + ")", result.Message);
+            Assert.DoesNotContain("raise the calibration force", result.Message);
+        }
+
+        [Theory]
+        [InlineData(GateGeometry.AxisMin, -100.0)]
+        [InlineData(GateGeometry.AxisMax, 100.0)]
+        public void ACorrectSpringPullsTheStickOffAStop(int stop, double weight)
+        {
+            var stick = new StickModel(restY: stop, weightY: weight);
+            Assert.Equal(CalibrationOutcome.Correct, Run(CalibrationTarget.SpringY, stick).Outcome);
+        }
+
+        [Fact]
+        public void AnInvertedSpringStartedOffTheStopIsMeasuredDespiteTheWeight()
+        {
+            // The same weighted lever, left centred: the first probe drives it far enough before
+            // the stop that the run is conclusive even if the second starts at the stop.
+            var stick = new StickModel(invertSpringY: true, weightY: -100.0);
+
+            CalibrationResult result = Run(CalibrationTarget.SpringY, stick);
+
+            Assert.Equal(CalibrationOutcome.Inverted, result.Outcome);
+            Assert.InRange(result.PositiveOrigin, Center - 2000, Center);
         }
 
         [Fact]

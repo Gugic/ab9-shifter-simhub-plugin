@@ -1082,10 +1082,8 @@ namespace AB9ActiveShifter.Core
                 _calibrationOutputHeld = false;
                 ClearHandbrakeOutput();
                 _calibrationQueue.Clear();
-                _calibrationQueue.Enqueue(CalibrationTarget.ConstantX);
-                _calibrationQueue.Enqueue(CalibrationTarget.ConstantY);
-                _calibrationQueue.Enqueue(CalibrationTarget.SpringX);
-                _calibrationQueue.Enqueue(CalibrationTarget.SpringY);
+                foreach (CalibrationTarget target in PolarityCalibrator.ProbeOrder)
+                    _calibrationQueue.Enqueue(target);
                 _calibrator = null;
 
                 // Drop any held gear or pulse: the probes move the stick, and a button left
@@ -1132,6 +1130,9 @@ namespace AB9ActiveShifter.Core
                 if (result != null)
                 {
                     Log.Info("Calibration: " + result.Message);
+                    Log.Info("Calibration readings for " + result.Target + ": origins " + result.PositiveOrigin +
+                             " and " + result.NegativeOrigin + ", deflections " + result.PositiveDeflection +
+                             " and " + result.NegativeDeflection + ".");
                     _status = result.Message;
                     RaiseCalibrationCompleted(result);
                 }

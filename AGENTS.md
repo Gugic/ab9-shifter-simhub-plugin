@@ -48,7 +48,7 @@ dotnet build
 dotnet test tests/AB9ActiveShifter.Tests
 ```
 
-833 tests, all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
+839 tests, all green, none touching I/O — `Core/`, the settings POCO's derived-dial arithmetic,
 the pure release parser in `Updates/ReleaseInfo.cs`, and role output through a fake API. Keep them that way — they are the only
 automated check on force arithmetic, and a sign error here drives a 12 Nm base the wrong way.
 
@@ -294,6 +294,9 @@ runners cannot load, so anything worth testing must not touch it.
   and all four must read conclusively before the cap lifts. Spring signs are rig facts; old
   constant-only calibration never enables a newly configured DirectInput base spring. The measured pattern on this unit is genuinely mixed — spring inverted on Y
   where constant force is not — so the optional base spring must never reuse the constant-force signs.
+  The springs are probed first, from where the user centred the stick. A spring probe started
+  against a stop reads inconclusive and says so; no motion there is what a dead spring shows
+  too, so it is never inferred to be inverted.
 - **Overall gain is capped at 10% until polarity is confirmed.** That cap is the safety story
   for an unmeasured base; do not add a path around it.
 - Damping joins **after** the yield and the time shaping, and is never slewed. It opposes motion
