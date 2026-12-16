@@ -92,16 +92,18 @@ scores whether the stick moved the commanded direction. Three details were neede
   cancels out for an inverted spring, which accelerates away from its anchor and therefore drives
   both probes the same way — it scored as "correct" or as zero.
 - **Probe the springs first, from a centred stick.** With centring off, the stick stays wherever
-  the user or the previous probe left it, and released low the fore/aft lever settles onto its
-  stop at Y = 0. That is beyond both probe anchors, so the inverted Y spring pressed it into the
-  stop in both halves. Measured on firmware 1.1.5.2 in Moza AB9 mode on 2026-12-15: with the
-  constant-force probes first, three runs scored 288, 0 and 955 counts at 10%, 10% and 20%
-  calibration force against the 2000 needed, and a build that logged each probe's origin found
-  Y = 0 with zero deflection in both halves. Started away from the stop, the same spring
-  measured conclusively: −12031 counts in its first half alone from Y = 30626. No motion at a
-  stop is also what a dead spring shows, so it is reported as a stop, never read as inverted.
-  A stick resting near centre repeatedly logged an origin of exactly 32767; read that value as
-  "near centre", not as a precise position.
+  the user or the previous probe left it, the fore/aft stops included. Both stops lie beyond the
+  two probe anchors, so an inverted Y spring there presses the stick into the stop in both
+  halves. Measured on firmware 1.1.5.2 in Moza AB9 mode on 2026-12-15: with the constant-force
+  probes first, three runs scored 288, 0 and 955 counts at 10%, 10% and 20% calibration force
+  against the 2000 needed, and a build that logged each probe's origin found Y = 0 with zero
+  deflection in both halves. With the springs first, at 10% on 2026-12-16: left fully back,
+  spring Y logged origins 65535 and 65535 with no deflection and reported the stop. Released at
+  centre, it measured inverted at −14253 from Y = 29137, and all four probes were conclusive.
+  Constant force on Y read correctly from that stop (12012 counts), because one of its halves
+  pushes away from it. No motion at a stop is also what a dead spring shows, so it is reported
+  as a stop, never read as inverted. A stick resting near centre repeatedly logged an origin of
+  exactly 32767; read that value as "near centre", not as a precise position.
 
 Tried and rejected: pushing the stick back toward centre with the constant force measured in
 the same run before each spring half, releasing it within 1500 counts of centre and starting
