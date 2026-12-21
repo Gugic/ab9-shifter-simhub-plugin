@@ -17,7 +17,25 @@ $pdb = [IO.Path]::ChangeExtension($dll.FullName, 'pdb')
 if (Test-Path $pdb) { Copy-Item -LiteralPath $pdb -Destination $stage }
 Copy-Item README.md, LICENSE, NOTICE.md, DEVELOPMENT.md, AGENTS.md $stage
 Copy-Item docs $stage -Recurse
-Compress-Archive -Path "$stage/*" -DestinationPath "$out/AB9ActiveShifter-$Version.zip"
+$bridgeFiles = @(
+    'linux-bridge/ab9_bridge.py'
+    'linux-bridge/70-ab9-virtual-shifter.rules.example'
+)
+New-Item -ItemType Directory -Path "$stage/linux-bridge" | Out-Null
+Copy-Item -LiteralPath $bridgeFiles -Destination "$stage/linux-bridge"
+
+$zip = "$out/AB9ActiveShifter-$Version.zip"
+Compress-Archive -Path "$stage/*" -DestinationPath $zip
+# The Linux guide uses these exact, case-sensitive paths from the extracted root.
+$archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zip).Path)
+try {
+    foreach ($path in $bridgeFiles) {
+        if (-not $archive.GetEntry($path)) { throw "Missing $path in $zip." }
+    }
+} finally {
+    $archive.Dispose()
+}
+
 # The verifier runs on Linux. Write LF even when packaging on Windows.
 $hashes = Get-ChildItem $out -File | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"

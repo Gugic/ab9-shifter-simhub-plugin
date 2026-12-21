@@ -307,7 +307,9 @@ of the same numeric version. Local builds use the project's `VersionPrefix` by d
    Leave the version alone for docs, tests or tooling. Recheck the number after rebasing.
 2. Refresh presets if tuning changed and record any rig checks in the PR. CI checks formatting,
    builds against the stubs, runs tests, checks real SimHub bindings and verifies the DLL version.
-   PRs upload artifacts and cannot publish.
+   Packaging checks the finished ZIP for the Python bridge and sample udev rules under
+   `linux-bridge/`. Both the Windows build and the Linux output and portable regression job
+   must pass before publication. PRs upload artifacts and cannot publish.
 3. Merge to `main`. When the version is new, CI calls `.github/workflows/release.yml` with
    the tested artifact. It checks both SHA-256 hashes and publishes `vX.Y.Z` at the tested commit
    with the standalone DLL, the ZIP (including notices, guides and symbols), and `SHA256SUMS`.

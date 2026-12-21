@@ -140,7 +140,7 @@ jobs:
           retention-days: 30
 
   publish:
-    needs: build
+    needs: [build, linux-output]
     if: >-
       github.repository == 'Gugic/ab9-shifter-simhub-plugin' &&
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&

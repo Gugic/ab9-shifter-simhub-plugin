@@ -54,6 +54,8 @@ automated check on force arithmetic, and a sign error here drives a 12 Nm base t
 
 CI checks formatting, builds against `build/refs` and runs the tests. On PRs and release
 candidates it also runs `tools/Verify-StubBuild.ps1` against a pinned SimHub installation.
+Packaging checks the ZIP for the Linux bridge and sample rules. Publication requires both the
+Windows build and the Linux output and portable regression job to pass.
 Update the stubs in the same commit as any change to the SimHub API surface used by the plugin.
 
 **Releases follow the project version.** When changing plugin inputs under `src/`, `build/refs/`
