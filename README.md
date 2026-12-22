@@ -4,7 +4,7 @@
 
 A SimHub plugin that turns a force-feedback flight stick into an H-pattern shifter,
 sequential lever, automatic PRND selector or progressive analog handbrake. It renders the gate through force feedback
-and sends gears to games through **vJoy** or **SimHub Control Mapper**.
+and sends gears to games through **vJoy**, **SimHub Control Mapper** or a native **Linux UDP bridge**.
 
 The **MOZA AB9** is the tested base, with onboard setup and base effects on firmware
 **1.1.5.2+**. Other DirectInput FFB sticks use the generic mode. Both virtual modes share
@@ -18,7 +18,7 @@ with low gain, and read the [full safety notice](docs/safety.md) before enabling
 
 - **Seven patterns:** 7+R, 6+R, 5+R, a six-slot truck gate, sequential, automatic PRND and handbrake.
 - **Analog handbrake:** adjustable start/end positions, selectable resistance curves and damped return
-  to the chosen start, proportional vJoy Z output and rear-wheel lock feedback through SimHub.
+  to the chosen start, proportional vJoy or Linux joystick Z output and rear-wheel lock feedback through SimHub.
   [Setup and tuning](docs/tuning.md#handbrake).
 - **Configurable gates:** adjust width, travel, slot mouths, walls, detents and neutral centring.
 - **Lockouts:** guard a gap or slot, in either direction, with push-through or hotkey release.
@@ -36,7 +36,7 @@ with low gain, and read the [full safety notice](docs/safety.md) before enabling
 ## Quickstart
 
 You need **SimHub**, **.NET Framework 4.8**, a DirectInput FFB stick, and either **vJoy** or
-**SimHub Control Mapper** for gear output.
+**SimHub Control Mapper** for gear output. On Linux, see the [Linux guide](docs/linux-virtual-controller.md).
 
 1. **Install.** Download the zip from the [latest release](https://github.com/Gugic/ab9-shifter-simhub-plugin/releases/latest).
    Close SimHub, copy `AB9ActiveShifter.dll` into `C:\Program Files (x86)\SimHub\`, then restart.

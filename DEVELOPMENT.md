@@ -14,7 +14,8 @@ error in this code drives a 12 Nm base the wrong way.
 - **vJoy**, or SimHub's built-in **Control Mapper** with configured output roles, to see gears
   come out. Direct vJoy uses 14 buttons to cover all patterns (1-8 gears, 9-10 sequential
   up/down, 11-14 the PRND positions)
-  Handbrake needs direct vJoy output with its Z axis enabled; Control Mapper carries buttons.
+  Linux output can instead use the native UDP/UHID bridge without vJoy or Control Mapper.
+  Handbrake supports vJoy Z or Linux joystick Z; Control Mapper carries buttons.
 - An **AB9**, to feel anything. The tests need none of the above
 
 ## Build and test
@@ -30,7 +31,7 @@ dotnet test tests/AB9ActiveShifter.Tests
 The suite covers `Core/` plus the settings POCO's derived-dial arithmetic, and touches no I/O.
 It also tests the pure GitHub release parser and version/asset policy in `Updates/ReleaseInfo.cs`.
 Float-shifting tests use synthetic telemetry and schema-shaped POCOs for the optional SCS adapter;
-they never load a game reader or hardware. The suite currently has 839 tests, including checks
+they never load a game reader or hardware. The suite currently has 923 tests, including checks
 that reported, configured and learned targets produce identical float-shift behavior.
 Keep it that way — it is the only automated check on the force arithmetic. `Core/` is deliberately
 I/O-free for a second reason as well: the vJoy wrapper is a 32-bit native DLL that test runners
@@ -44,6 +45,21 @@ Formatting is checked in CI, so run it before pushing:
 ```bash
 dotnet format whitespace --verify-no-changes
 ```
+
+## Linux build and test
+
+On Linux, with .NET SDK 8 and Python 3.9+, these need no Windows, SimHub or hardware:
+
+```bash
+dotnet build AB9ActiveShifter.sln -c Release -p:EnableWindowsTargeting=true -p:UseSimHubStubs=true
+dotnet test tests/AB9ActiveShifter.Portable.Tests -c Release
+dotnet build tools/LinuxUdpSmoke -c Release
+AB9_DOTNET=dotnet python3 -m unittest discover -s linux-bridge/tests -v
+```
+
+The portable project compiles the pure production sources with every existing test file on
+.NET 8; the net48 suite still runs on Windows. The bridge tests drive the real C# sender against
+the Python receiver. Running it on a rig is in [the Linux guide](docs/linux-virtual-controller.md).
 
 ## Deploy to SimHub
 
@@ -196,8 +212,11 @@ src/AB9ActiveShifter/
     NativeEffectMixer.cs   Native tone envelopes -> independent, budgeted 1 kHz carriers
     ShifterEngine.cs       The 1 kHz thread, phases, watchdog, reconnect, config swap
     BaseCheckGate.cs       An AB9 opens only within 3 s of a read that found flight mode
+    LinuxUdpProtocol.cs    Versioned full-state UDP codec, no I/O
     GearOutputConfig.cs    Output choice, per-pattern role mappings and change detection (pure)
     GearOutputConnection.cs Independent output ownership, health checks and bounded reconnect (fake API)
+    Ab9PortDiscovery.cs   Pure Linux CDC identity and exact COM selection policy
+    ForceAxisLayout.cs    Pure Windows/Wine effect-axis layout; no force arithmetic or I/O
     DeviceFault.cs         A DirectInput HRESULT as gone / taken by another app / unknown
     DeviceReconnectPolicy.cs Base-open backoff and the rig's automatic-retake opt-out
     VelocityEstimator.cs   Position -> speed across a 4 ms window
@@ -206,7 +225,11 @@ src/AB9ActiveShifter/
                            be left running through a session and still hold the failure
   Device/                  DirectInput and Win32
     Ab9NativeDevice.cs     Separate CDC worker, exact AB9 discovery and checked transactions
+    WineAb9PortDiscovery.cs Wine sysfs identity and metadata-only COM alias matching
     FfbDeviceProbe.cs      Query-only attachment status, including with the master switch off
+    FfbDevice.cs           FFB-capable interface selection; acquisition/effects stay on the engine thread
+    EffectSet.cs           Effect transport; paired Wine X/Y directions and condition slots
+  Output/LinuxUdpGearOutput.cs Nonblocking loopback transport, ACKs and engine-serviced heartbeat
   Output/VJoyGearOutput.cs vJoy behind IGearOutput (the wrapper is x86-only)
   Output/VJoyDeviceProbe.cs Enumerates vJoy devices for the device/output picker (query-only)
   Output/ControlMapperGearOutput.cs Held native roles behind IGearOutput, including optional H neutral
@@ -284,7 +307,9 @@ of the same numeric version. Local builds use the project's `VersionPrefix` by d
    Leave the version alone for docs, tests or tooling. Recheck the number after rebasing.
 2. Refresh presets if tuning changed and record any rig checks in the PR. CI checks formatting,
    builds against the stubs, runs tests, checks real SimHub bindings and verifies the DLL version.
-   PRs upload artifacts and cannot publish.
+   Packaging checks the finished ZIP for the Python bridge and sample udev rules under
+   `linux-bridge/`. Both the Windows build and the Linux output and portable regression job
+   must pass before publication. PRs upload artifacts and cannot publish.
 3. Merge to `main`. When the version is new, CI calls `.github/workflows/release.yml` with
    the tested artifact. It checks both SHA-256 hashes and publishes `vX.Y.Z` at the tested commit
    with the standalone DLL, the ZIP (including notices, guides and symbols), and `SHA256SUMS`.
